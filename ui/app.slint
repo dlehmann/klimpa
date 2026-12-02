@@ -93,6 +93,7 @@ export global AppState {
     in property <int> jam-key;
     in property <bool> jam-bass;
     in property <bool> jam-drums;
+    in property <[float]> jam-volumes: [80, 80, 80];
     in property <int> jam-bpm;
     in property <bool> jam-running;
     in property <[JamChord]> jam-chords;
@@ -170,6 +171,7 @@ export global AppState {
     callback jam-select-accomp(int);
     callback jam-toggle-bass();
     callback jam-toggle-drums();
+    callback jam-set-volume(int, float);
     callback jam-change-bpm(int);
     callback jam-toggle();
 
@@ -1249,6 +1251,28 @@ component JamPage inherits VerticalLayout {
                 IconToggle { icon: Icons.drums; text: @tr("Drums"); on: AppState.jam-drums; clicked => { AppState.jam-toggle-drums(); } }
                 Tempo { bpm: AppState.jam-bpm; changed(d) => { AppState.jam-change-bpm(d); } }
                 Btn { text: @tr("Change sound"); icon: Icons.piano; has-icon: true; clicked => { AppState.navigate(Page.soundfonts); } }
+            }
+            SectionLabel { text: @tr("VOLUME"); }
+            HorizontalLayout {
+                spacing: 24px;
+                ValueSlider {
+                    horizontal-stretch: 1;
+                    label: @tr("Accompaniment");
+                    value: AppState.jam-volumes[0];
+                    changed(v) => { AppState.jam-set-volume(0, v); }
+                }
+                ValueSlider {
+                    horizontal-stretch: 1;
+                    label: @tr("Bass");
+                    value: AppState.jam-volumes[1];
+                    changed(v) => { AppState.jam-set-volume(1, v); }
+                }
+                ValueSlider {
+                    horizontal-stretch: 1;
+                    label: @tr("Drums");
+                    value: AppState.jam-volumes[2];
+                    changed(v) => { AppState.jam-set-volume(2, v); }
+                }
             }
             Rectangle { }
         }

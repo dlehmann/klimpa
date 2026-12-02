@@ -44,14 +44,18 @@ pub struct JamSettings {
     pub key: u8,
     pub style: usize,
     pub accomp: usize,
+    /// Accompaniment chords on/off.
+    pub chords: bool,
     pub bass: bool,
     pub drums: bool,
     pub bpm: u32,
+    /// Channel volumes (0-100) of chords, bass and drums.
+    pub volumes: [f32; 3],
 }
 
 impl Default for JamSettings {
     fn default() -> Self {
-        JamSettings { progression: 0, key: 0, style: 0, accomp: 0, bass: true, drums: true, bpm: 100 }
+        JamSettings { progression: 0, key: 0, style: 0, accomp: 0, chords: true, bass: true, drums: true, bpm: 100, volumes: [80.0; 3] }
     }
 }
 

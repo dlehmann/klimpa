@@ -201,6 +201,8 @@ pub struct JamOptions {
     pub key: u8,
     pub style: usize,
     pub accomp: usize,
+    /// Play the accompaniment chords at all.
+    pub chords: bool,
     pub bass: bool,
     pub drums: bool,
 }
@@ -349,6 +351,9 @@ pub fn build(opts: &JamOptions) -> Pattern {
             }
         }
     }
+    if !opts.chords {
+        ev.clear();
+    }
 
     // Bass
     if opts.bass {
@@ -419,7 +424,7 @@ mod tests {
         for progression in 0..PROGRESSIONS.len() {
             for style in 0..STYLES.len() {
                 for accomp in 0..ACCOMP.len() {
-                    let p = build(&JamOptions { progression, key: 7, style, accomp, bass: true, drums: true });
+                    let p = build(&JamOptions { progression, key: 7, style, accomp, chords: true, bass: true, drums: true });
                     assert!(!p.events.is_empty());
                     assert!(p.events.iter().all(|e| e.tick < p.len));
                 }

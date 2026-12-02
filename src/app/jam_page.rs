@@ -8,6 +8,10 @@ use crate::jam::{self, ACCOMP, BASS_CH, CHORD_CH, JamOptions, PROGRESSIONS, STYL
 use crate::seq::{DRUM_CH, PPQ, SwapAt};
 use crate::{AppState, JamChord, Tile};
 
+/// Channels of chords, bass and drums, in the order of the volume sliders.
+const JAM_CHANNELS: [u8; 3] = [CHORD_CH, BASS_CH, DRUM_CH];
+const CC_VOLUME: u8 = 7;
+
 #[derive(Default)]
 pub struct JamSession {
     /// Chord detected from what is played (to light up a match).
@@ -24,7 +28,14 @@ pub fn connect(s: &AppState) {
     cb!(on_jam_select_progression, |i| |app: &mut App| app.jam_update(|j| j.progression = i as usize));
     cb!(on_jam_select_key, |i| |app: &mut App| app.jam_update(|j| j.key = i.rem_euclid(12) as u8));
     cb!(on_jam_select_style, |i| |app: &mut App| app.jam_select_style(i as usize));
-    cb!(on_jam_select_accomp, |i| |app: &mut App| app.jam_update(|j| j.accomp = i as usize));
+    // Entry 0 is "off", the instruments follow.
+    cb!(on_jam_select_accomp, |i| |app: &mut App| app.jam_update(|j| {
+        j.chords = i > 0;
+        if i > 0 {
+            j.accomp = i as usize - 1;
+        }
+    }));
+    cb!(on_jam_set_volume, |part, v| |app: &mut App| app.jam_set_volume(part as usize, v));
     cb!(on_jam_toggle_bass, | | |app: &mut App| app.jam_update(|j| j.bass = !j.bass));
     cb!(on_jam_toggle_drums, | | |app: &mut App| app.jam_update(|j| j.drums = !j.drums));
     cb!(on_jam_change_bpm, |d| |app: &mut App| app.jam_change_bpm(d));
@@ -39,6 +50,7 @@ impl App {
             key: j.key % 12,
             style: j.style.min(STYLES.len() - 1),
             accomp: j.accomp.min(ACCOMP.len() - 1),
+            chords: j.chords,
             bass: j.bass,
             drums: j.drums,
         }
@@ -81,11 +93,16 @@ impl App {
                 ..Default::default()
             })
             .collect();
-        let accomps: Vec<Tile> = ACCOMP
-            .iter()
-            .enumerate()
-            .map(|(i, a)| Tile { id: i as i32, title: (if de { a.1 } else { a.0 }).into(), active: i == o.accomp, ..Default::default() })
+        let off = Tile { id: 0, title: tr("Off", "Aus").into(), active: !o.chords, ..Default::default() };
+        let accomps: Vec<Tile> = std::iter::once(off)
+            .chain(ACCOMP.iter().enumerate().map(|(i, a)| Tile {
+                id: i as i32 + 1,
+                title: (if de { a.1 } else { a.0 }).into(),
+                active: o.chords && i == o.accomp,
+                ..Default::default()
+            }))
             .collect();
+        let volumes: Vec<f32> = self.store.state.jam.volumes.to_vec();
         let keys: Vec<SharedString> = (0..12u8)
             .map(|k| {
                 let n = crate::chord::note_name(k, german);
@@ -102,6 +119,7 @@ impl App {
             s.set_jam_key(o.key as i32);
             s.set_jam_bass(o.bass);
             s.set_jam_drums(o.drums);
+            s.set_jam_volumes(model(volumes));
             s.set_jam_bpm(bpm as i32);
             s.set_jam_key_name(key_name.into());
             s.set_jam_chords(model(chords));
@@ -141,6 +159,25 @@ impl App {
         });
         if let Some(seq) = &self.seq {
             seq.set_bpm(self.store.state.jam.bpm as f64);
+        }
+    }
+
+    fn jam_set_volume(&mut self, part: usize, value: f32) {
+        let Some(v) = self.store.state.jam.volumes.get_mut(part) else { return };
+        *v = value.clamp(0.0, 100.0).round();
+        self.dirty = true;
+        let volumes = self.store.state.jam.volumes.to_vec();
+        self.with_state(|s| s.set_jam_volumes(model(volumes)));
+        if self.seq_mode == SeqMode::Jam {
+            self.jam_apply_volumes();
+        }
+    }
+
+    /// Sets the channel volumes (CC 7) of chords, bass and drums.
+    fn jam_apply_volumes(&self) {
+        let Some(synth) = &self.synth else { return };
+        for (ch, v) in JAM_CHANNELS.into_iter().zip(self.store.state.jam.volumes) {
+            synth.cc_ch(ch, CC_VOLUME, (v.clamp(0.0, 100.0) * 1.27).round() as u8);
         }
     }
 
@@ -195,6 +232,7 @@ impl App {
             }
         }
         seq.set_muted(0);
+        self.jam_apply_volumes();
         let pattern = jam::build(&o);
         if start {
             seq.set_metronome(false);
@@ -212,6 +250,12 @@ impl App {
     pub(super) fn jam_stop(&mut self) {
         if let Some(seq) = &self.seq {
             seq.stop();
+        }
+        // The drum channel is shared with the loop station's metronome.
+        if let Some(synth) = &self.synth {
+            for ch in JAM_CHANNELS {
+                synth.cc_ch(ch, CC_VOLUME, 100);
+            }
         }
         self.seq_mode = SeqMode::Idle;
         self.jam.last_chord = None;

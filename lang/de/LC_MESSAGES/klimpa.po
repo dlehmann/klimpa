@@ -140,6 +140,12 @@ msgstr "nicht verbunden"
 msgid "ACCOMPANIMENT"
 msgstr "BEGLEITUNG"
 
+msgid "VOLUME"
+msgstr "LAUTSTÄRKE"
+
+msgid "Accompaniment"
+msgstr "Begleitung"
+
 msgid "ADD DRUM TRACK"
 msgstr "SCHLAGZEUGSPUR HINZUFÜGEN"
 
