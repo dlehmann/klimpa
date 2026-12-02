@@ -1,9 +1,15 @@
 /target
-/videos
-/soundfonts
 state.json
 __pycache__/
 *.pyc
-/loops
-/exports
 /mockups*
+
+# Media and app data: only the empty folders are part of the repository.
+/videos/*
+!/videos/.gitkeep
+/soundfonts/*
+!/soundfonts/.gitkeep
+/loops/*
+!/loops/.gitkeep
+/exports/*
+!/exports/.gitkeep

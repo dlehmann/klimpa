@@ -89,11 +89,11 @@ The release binary is `target/release/klimpa`.
 
 ### Prepare a media folder
 
-Klimpa reads everything from one media folder. The repository folder itself works fine
-(media and app data are ignored by git):
+Klimpa reads everything from one media folder. The repository folder itself works fine:
+it already contains the empty folders `soundfonts/`, `videos/`, `loops/` and `exports/`
+(only their `.gitkeep` is tracked, everything you put into them is ignored by git).
 
 ```sh
-mkdir -p soundfonts videos
 cp /path/to/*.sf2 soundfonts/
 ```
 
