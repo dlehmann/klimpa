@@ -75,6 +75,27 @@ pub struct State {
     pub loop_metronome: bool,
     /// Practice statistics per day.
     pub practice: crate::stats::Practice,
+    pub trainer: TrainerSettings,
+}
+
+/// Chord trainer progress and options.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct TrainerSettings {
+    /// Best stars per level (key = level number, starting at 1).
+    pub stars: BTreeMap<String, u8>,
+    /// Best time per chord symbol in milliseconds.
+    pub best_ms: BTreeMap<String, u32>,
+    /// Show finger numbers in hints.
+    pub fingering: bool,
+    /// Show the hint by itself after a few seconds (not in the final round).
+    pub auto_hint: bool,
+}
+
+impl Default for TrainerSettings {
+    fn default() -> Self {
+        TrainerSettings { stars: BTreeMap::new(), best_ms: BTreeMap::new(), fingering: true, auto_hint: false }
+    }
 }
 
 impl Default for State {
@@ -90,6 +111,7 @@ impl Default for State {
             jam: JamSettings::default(),
             loop_metronome: true,
             practice: Default::default(),
+            trainer: TrainerSettings::default(),
         }
     }
 }

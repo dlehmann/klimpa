@@ -352,3 +352,102 @@ msgstr "bis zu 12 Spuren"
 
 msgid "Shut down"
 msgstr "Herunterfahren"
+
+msgid "10 chords without hints. Faster and surer gives more stars."
+msgstr "10 Akkorde ohne Tipps. Je schneller und sicherer, desto mehr Sterne."
+
+msgid "Accompany a song"
+msgstr "Begleite einen Song"
+
+msgid "Again"
+msgstr "Nochmal"
+
+msgid "Chord trainer"
+msgstr "Akkord-Trainer"
+
+msgid "DONE IN"
+msgstr "GESCHAFFT IN"
+
+msgid "Every chord once with a hint. Play it after."
+msgstr "Jeder Akkord einmal mit Tipp. Spiele ihn nach."
+
+msgid "Final round"
+msgstr "Abschlussrunde"
+
+msgid "Getting to know"
+msgstr "Kennenlernen"
+
+msgid "Hide hint"
+msgstr "Tipp ausblenden"
+
+msgid "HINT"
+msgstr "TIPP"
+
+msgid "Hint after 6 s"
+msgstr "Tipp nach 6 s"
+
+msgid "in a row"
+msgstr "in Folge"
+
+msgid "Learn the chords you need to accompany songs"
+msgstr "Lerne die Akkorde, mit denen du Lieder begleitest"
+
+msgid "Let's go"
+msgstr "Los geht's"
+
+msgid "Level"
+msgstr "Level"
+
+msgid "Levels"
+msgstr "Levels"
+
+msgid "Listen"
+msgstr "Anhören"
+
+msgid "Next level"
+msgstr "Nächstes Level"
+
+msgid "NOW USE IT"
+msgstr "JETZT ANWENDEN"
+
+msgid "OPTIONS"
+msgstr "OPTIONEN"
+
+msgid "PLAY"
+msgstr "SPIELE"
+
+msgid "Practice"
+msgstr "Üben"
+
+msgid "Random order, hints on demand. Mistakes come back more often."
+msgstr "Zufällige Reihenfolge, Tipps auf Wunsch. Falsch gespielte Akkorde kommen öfter."
+
+msgid "Show fingering"
+msgstr "Fingersatz zeigen"
+
+msgid "Show hint"
+msgstr "Tipp zeigen"
+
+msgid "Skip"
+msgstr "Überspringen"
+
+msgid "Start jam session"
+msgstr "Jam Session starten"
+
+msgid "tap for the next chord"
+msgstr "Tippen für den nächsten Akkord"
+
+msgid "took longest"
+msgstr "brauchte am längsten"
+
+msgid "total time"
+msgstr "Gesamtzeit"
+
+msgid "WHAT FOR?"
+msgstr "WOZU?"
+
+msgid "without hint"
+msgstr "ohne Tipp"
+
+msgid "You can play every chord of this progression now."
+msgstr "Jeden Akkord dieser Folge kannst du jetzt spielen."

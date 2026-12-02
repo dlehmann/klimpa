@@ -196,7 +196,7 @@ mod tests {
         let t0 = Instant::now();
         let mut t = Tracker::new(0, t0);
         let mut now = t0;
-        for i in 0..40 {
+        for _ in 0..40 {
             now += Duration::from_millis(250);
             t.tick(0, true, now);
         }

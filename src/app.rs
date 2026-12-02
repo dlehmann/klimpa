@@ -4,6 +4,7 @@ mod jam_page;
 mod keyboard;
 mod loop_page;
 mod stats_page;
+mod trainer_page;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -95,6 +96,7 @@ struct App {
     jam: jam_page::JamSession,
     looper: loop_page::LoopSession,
     stats: stats_page::StatsSession,
+    trainer: trainer_page::TrainerSession,
     /// Runs after SoundFonts finished loading in the background.
     after_load: Option<Box<dyn FnOnce(&mut App)>>,
 }
@@ -155,6 +157,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         jam: jam_page::JamSession::default(),
         looper: loop_page::LoopSession::default(),
         stats: stats_page::StatsSession::new(0),
+        trainer: trainer_page::TrainerSession::default(),
         after_load: None,
     };
 
@@ -246,7 +249,12 @@ fn start_snapshot_tour(dir: PathBuf) {
                 }
                 12 => { app.navigate(Page::Loops, true); "13-loops" }
                 13 => { app.navigate(Page::Stats, true); "14-stats" }
-                14 => { app.set_key_hints(&[]); app.play_lesson(0, 0); "15-player" }
+                14 => { app.set_key_hints(&[]); app.trainer_demo(0); "15-trainer-levels" }
+                15 => { app.trainer_demo(1); "16-trainer-intro" }
+                16 => { app.trainer_demo(2); "17-trainer-hint" }
+                17 => { app.trainer_demo(3); "18-trainer-success" }
+                18 => { app.trainer_demo(4); "19-trainer-result" }
+                19 => { app.play_lesson(0, 0); "20-player" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -257,10 +265,11 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 15] = [
+const SNAP_NAMES: [&str; 20] = [
     "01-home", "02-soundfonts", "03-instruments", "04-play", "05-favorites",
     "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-loop-tracks",
-    "13-loops", "14-stats", "15-player",
+    "13-loops", "14-stats", "15-trainer-levels", "16-trainer-intro", "17-trainer-hint",
+    "18-trainer-success", "19-trainer-result", "20-player",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -324,7 +333,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_set_chorus, |v| |app: &mut App| app.set_mixer(|m| m.chorus = v));
     on!(s, on_change_transpose, |d| |app: &mut App| app.set_mixer(|m| m.transpose = (m.transpose + d).clamp(-12, 12)));
     on!(s, on_change_octave, |d| |app: &mut App| app.set_mixer(|m| m.octave = (m.octave + d).clamp(-3, 3)));
-    on!(s, on_keyboard_rect, |x, y, w, h| |app: &mut App| app.kb.set_rect(x, y, w, h));
+    on!(s, on_keyboard_rect, |x, y, w, h, first, count| |app: &mut App| app.kb.set_rect(x, y, w, h, first, count));
     on!(s, on_keyboard_pointer, |kind, x, y| |app: &mut App| app.keyboard_pointer(kind, x, y));
     on!(s, on_open_course, |i| |app: &mut App| app.open_course(i as usize));
     on!(s, on_continue_learning, | | |app: &mut App| app.continue_learning());
@@ -345,6 +354,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_player_loop, | | |app: &mut App| app.player_loop());
     on!(s, on_player_toggle_done, | | |app: &mut App| app.player_toggle_done());
     jam_page::connect(&s);
+    trainer_page::connect(&s);
     loop_page::connect(&s);
     on!(s, on_set_german_notes, |g| |app: &mut App| app.set_german_notes(g));
     on!(s, on_set_language, |l| |app: &mut App| app.set_language(&l));
@@ -363,9 +373,9 @@ fn build_keyboard() -> (Rc<VecModel<PianoKey>>, Vec<Option<usize>>) {
     let mut white_index = 0.0f32;
     for note in LOWEST_KEY..=HIGHEST_KEY {
         if is_black(note) {
-            blacks.push((note, PianoKey { note: note as i32, pos: white_index - 0.31, black: true, on: false, hint: 0 }));
+            blacks.push((note, PianoKey { note: note as i32, pos: white_index - 0.31, black: true, on: false, hint: 0, ..Default::default() }));
         } else {
-            whites.push((note, PianoKey { note: note as i32, pos: white_index, black: false, on: false, hint: 0 }));
+            whites.push((note, PianoKey { note: note as i32, pos: white_index, black: false, on: false, hint: 0, ..Default::default() }));
             white_index += 1.0;
         }
     }
@@ -427,6 +437,7 @@ impl App {
 
         self.tick_player();
         self.tick_stats();
+        self.tick_trainer();
     }
 
     fn refresh_status(&self) {
@@ -455,6 +466,9 @@ impl App {
         }
         if current == Page::Player {
             self.stop_player();
+        }
+        if current == Page::Trainer {
+            self.trainer_left();
         }
         self.release_screen_keys();
         let choosing_sound = matches!(page, Page::Soundfonts | Page::Instruments);
@@ -489,6 +503,7 @@ impl App {
             Page::Jam => self.jam_opened(),
             Page::Looper | Page::Loops => self.loop_opened(),
             Page::Stats => self.refresh_stats(),
+            Page::Trainer => self.trainer_opened(),
             _ => {}
         }
         self.with_state(|s| s.set_page(page));
@@ -903,6 +918,9 @@ impl App {
             .join("  ·  ");
         let (staff, ledger) = staff_notes(&sounding);
         self.jam.played_chord = chord.clone();
+        if self.current_page() == Page::Trainer {
+            self.trainer_keys_changed(&sounding);
+        }
         self.with_state(|s| {
             s.set_chord(chord.into());
             s.set_notes_text(notes_text.into());

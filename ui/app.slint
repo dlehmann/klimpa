@@ -3,13 +3,13 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import {
-    Tile, LessonRow, PianoKey, StaffNote, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, Btn, ProgressBar, Cover, Badge, StarButton,
+    Tile, LessonRow, PianoKey, StaffNote, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, Btn, ProgressBar, Cover, Badge, StarButton,
     TileCard, TileGrid, ChipStrip, ValueSlider, Stepper, PianoKeyboard, Staff, SectionLabel, ChoiceRow, IconToggle
 } from "widgets.slint";
 
-export { Tile, LessonRow, PianoKey, StaffNote, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard }
+export { Tile, LessonRow, PianoKey, StaffNote, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote }
 
-export enum Page { home, soundfonts, instruments, play, favorites, courses, course, player, settings, jam, looper, stats, loops }
+export enum Page { home, soundfonts, instruments, play, favorites, courses, course, player, settings, jam, looper, stats, loops, trainer }
 
 // Everything the screens show and every action they can trigger.
 export global AppState {
@@ -128,6 +128,43 @@ export global AppState {
     in property <int> loop-track-count;
     in property <[LoopCard]> loop-cards;
     in property <int> loop-sort;
+    // Chord trainer (views: 0 = levels, 1 = background card, 2 = exercise, 3 = result)
+    in property <int> trainer-view;
+    in property <[TrainerLevel]> trainer-levels;
+    in property <string> trainer-stars-total;
+    in property <bool> trainer-fingering: true;
+    in property <bool> trainer-auto-hint;
+    in property <string> trainer-level-title;
+    in property <string> trainer-intro-heading;
+    in property <[string]> trainer-intro-paragraphs;
+    in property <[string]> trainer-intro-rules;
+    in property <string> trainer-intro-why;
+    in property <int> trainer-phase;
+    in property <string> trainer-phase-text;
+    in property <string> trainer-count-text;
+    in property <float> trainer-progress;
+    in property <int> trainer-streak;
+    in property <string> trainer-chord;
+    in property <string> trainer-chord-long;
+    in property <[TrainerNote]> trainer-notes;
+    in property <string> trainer-played;
+    in property <string> trainer-feedback;
+    in property <bool> trainer-hint;
+    in property <bool> trainer-hint-allowed;
+    in property <string> trainer-hint-text;
+    in property <bool> trainer-success;
+    in property <string> trainer-praise;
+    in property <string> trainer-time-text;
+    in property <string> trainer-time-detail;
+    in property <int> trainer-result-stars;
+    in property <string> trainer-result-title;
+    in property <string> trainer-result-label;
+    in property <string> trainer-result-correct;
+    in property <string> trainer-result-time;
+    in property <string> trainer-result-slowest;
+    in property <[string]> trainer-jam-chords;
+    in property <bool> trainer-has-jam;
+    in property <bool> trainer-has-next;
     in property <[string]> loop-drum-styles;
     in property <int> loop-beats: 8;
     in property <bool> loop-playing;
@@ -158,7 +195,7 @@ export global AppState {
     callback change-transpose(int);
     callback change-octave(int);
     // On-screen keyboard: where it is (for raw touch events) and mouse input
-    callback keyboard-rect(length, length, length, length);
+    callback keyboard-rect(length, length, length, length, float, float);
     callback keyboard-pointer(int, length, length);
 
     callback open-course(int);
@@ -209,6 +246,18 @@ export global AppState {
     callback loop-export-saved(int);
     callback loop-set-volume(int, float);
     callback loop-set-sort(int);
+    callback trainer-open-level(int);
+    callback trainer-start(int);
+    callback trainer-toggle-hint();
+    callback trainer-listen();
+    callback trainer-skip();
+    callback trainer-continue();
+    callback trainer-show-levels();
+    callback trainer-show-intro();
+    callback trainer-next-level();
+    callback trainer-jam();
+    callback trainer-toggle-fingering();
+    callback trainer-toggle-auto-hint();
 
     callback set-german-notes(bool);
     callback set-language(string);
@@ -220,7 +269,7 @@ export global AppState {
 // The on-screen keyboard wired to AppState.
 component Keyboard inherits PianoKeyboard {
     keys: AppState.keys;
-    geometry(x, y, w, h) => { AppState.keyboard-rect(x, y, w, h); }
+    geometry(x, y, w, h, first, count) => { AppState.keyboard-rect(x, y, w, h, first, count); }
     pointer(k, x, y) => { AppState.keyboard-pointer(k, x, y); }
 }
 
@@ -403,7 +452,7 @@ component Sidebar inherits Rectangle {
             x: 10px;
             icon: Icons.learn;
             label: @tr("Learn");
-            active: root.p == Page.courses || root.p == Page.course;
+            active: root.p == Page.courses || root.p == Page.course || root.p == Page.trainer;
             clicked => { AppState.navigate(Page.courses); }
         }
         SideItem {
@@ -890,6 +939,31 @@ component CoursesPage inherits VerticalLayout {
         padding-right: 40px;
         spacing: 12px;
         vertical-stretch: 1;
+        Rectangle {
+            height: 84px;
+            border-radius: Theme.radius;
+            clip: true;
+            Cover { tone: 1; icon: 0; has-image: false; icon-scale: 0; }
+            HorizontalLayout {
+                padding: 14px;
+                padding-left: 20px;
+                spacing: 16px;
+                Rectangle {
+                    width: 56px;
+                    border-radius: 14px;
+                    background: #0004;
+                    Image { source: Icons.piano; colorize: white; width: 32px; height: 32px; }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: @tr("Chord trainer"); font-size: 20px; font-weight: 800; color: white; }
+                    Text { text: @tr("Learn the chords you need to accompany songs") + "  ·  " + AppState.trainer-stars-total; font-size: 13px; color: #ffffffcc; overflow: elide; }
+                }
+                Btn { kind: 1; text: @tr("Practice"); icon: Icons.play; has-icon: true; clicked => { AppState.navigate(Page.trainer); } }
+            }
+            TouchArea { clicked => { AppState.navigate(Page.trainer); } }
+        }
         SectionLabel { text: @tr("MY COURSES"); }
         if AppState.courses.length == 0: Text {
             text: @tr("No courses found. Put one folder per course into the videos folder.");
@@ -2015,6 +2089,492 @@ component LoopsPage inherits VerticalLayout {
     }
 }
 
+// ---------------------------------------------------------------- Chord trainer
+
+// Burst of confetti while `active` is true.
+component Confetti inherits Rectangle {
+    in property <bool> active;
+    property <float> t: 0;
+    property <[color]> colors: [#f5a524, #7c5cff, #3ccf8e, #ff5d6c, #2bb3c9, #ffd27a];
+    property <[ConfettiPiece]> pieces: [
+        { dx: -0.01, dy: -0.527, color: 0, size: 10, round: true },
+        { dx: 0.106, dy: -0.53, color: 1, size: 11, round: false },
+        { dx: 0.052, dy: -0.549, color: 2, size: 7, round: false },
+        { dx: -0.0, dy: -0.339, color: 3, size: 11, round: true },
+        { dx: 0.725, dy: -0.144, color: 4, size: 11, round: false },
+        { dx: -0.505, dy: -0.137, color: 5, size: 7, round: false },
+        { dx: -0.271, dy: -0.278, color: 0, size: 10, round: true },
+        { dx: -0.205, dy: -0.505, color: 1, size: 11, round: false },
+        { dx: -0.25, dy: -0.328, color: 2, size: 12, round: false },
+        { dx: 0.529, dy: -0.259, color: 3, size: 11, round: true },
+        { dx: -0.659, dy: -0.162, color: 4, size: 9, round: false },
+        { dx: 0.425, dy: -0.298, color: 5, size: 7, round: false },
+        { dx: 0.111, dy: -0.305, color: 0, size: 9, round: true },
+        { dx: -0.139, dy: -0.694, color: 1, size: 8, round: false },
+        { dx: 0.485, dy: -0.511, color: 2, size: 10, round: false },
+        { dx: 0.444, dy: -0.105, color: 3, size: 11, round: true },
+        { dx: -0.353, dy: -0.53, color: 4, size: 9, round: false },
+        { dx: 0.38, dy: -0.203, color: 5, size: 7, round: false },
+        { dx: -0.507, dy: -0.344, color: 0, size: 7, round: true },
+        { dx: 0.029, dy: -0.493, color: 1, size: 10, round: false },
+        { dx: 0.147, dy: -0.705, color: 2, size: 10, round: false },
+        { dx: -0.182, dy: -0.274, color: 3, size: 8, round: true },
+        { dx: 0.675, dy: -0.138, color: 4, size: 7, round: false },
+        { dx: -0.306, dy: -0.343, color: 5, size: 7, round: false },
+        { dx: -0.352, dy: -0.103, color: 0, size: 7, round: true },
+        { dx: -0.358, dy: -0.238, color: 1, size: 10, round: false },
+        { dx: -0.274, dy: -0.148, color: 2, size: 7, round: false },
+        { dx: -0.207, dy: -0.395, color: 3, size: 8, round: true },
+        { dx: 0.491, dy: -0.081, color: 4, size: 10, round: false },
+        { dx: -0.244, dy: -0.246, color: 5, size: 11, round: false },
+        { dx: -0.203, dy: -0.301, color: 0, size: 12, round: true },
+        { dx: 0.691, dy: -0.075, color: 1, size: 10, round: false },
+        { dx: 0.292, dy: -0.129, color: 2, size: 8, round: false },
+        { dx: -0.36, dy: -0.287, color: 3, size: 11, round: true },
+        { dx: 0.072, dy: -0.504, color: 4, size: 8, round: false },
+        { dx: -0.341, dy: -0.415, color: 5, size: 9, round: false },
+        { dx: -0.482, dy: -0.516, color: 0, size: 7, round: true },
+        { dx: -0.254, dy: -0.409, color: 1, size: 7, round: false },
+        { dx: -0.331, dy: -0.304, color: 2, size: 7, round: false },
+        { dx: 0.186, dy: -0.653, color: 3, size: 12, round: true },
+        { dx: 0.405, dy: -0.33, color: 4, size: 11, round: false },
+        { dx: 0.251, dy: -0.109, color: 5, size: 12, round: false },
+        { dx: -0.112, dy: -0.268, color: 0, size: 10, round: true },
+        { dx: -0.38, dy: -0.177, color: 1, size: 7, round: false },
+        { dx: -0.485, dy: -0.226, color: 2, size: 12, round: false },
+        { dx: -0.252, dy: -0.219, color: 3, size: 9, round: true },
+        { dx: -0.446, dy: -0.226, color: 4, size: 10, round: false },
+        { dx: -0.265, dy: -0.055, color: 5, size: 11, round: false },
+        { dx: 0.571, dy: -0.148, color: 0, size: 11, round: true },
+        { dx: -0.281, dy: -0.096, color: 1, size: 12, round: false },
+        { dx: 0.33, dy: -0.217, color: 2, size: 12, round: false },
+        { dx: 0.261, dy: -0.651, color: 3, size: 10, round: true },
+        { dx: 0.027, dy: -0.518, color: 4, size: 9, round: false },
+        { dx: 0.233, dy: -0.438, color: 5, size: 12, round: false },
+        { dx: 0.561, dy: -0.328, color: 0, size: 9, round: true },
+        { dx: 0.43, dy: -0.101, color: 1, size: 12, round: false }
+    ];
+    states [
+        burst when root.active : {
+            t: 1;
+            in {
+                animate t { duration: 1600ms; easing: ease-out; }
+            }
+        }
+    ]
+    for c in root.pieces: Rectangle {
+        visible: root.active && root.t > 0.01;
+        width: c.size * 1px;
+        height: (c.round ? c.size : c.size * 1.6) * 1px;
+        x: root.width * (0.5 + c.dx * root.t) - self.width / 2;
+        y: root.height * (0.45 + c.dy * root.t + 0.6 * root.t * root.t) - self.height / 2;
+        border-radius: c.round ? c.size * 0.5px : 2px;
+        background: root.colors[c.color];
+        opacity: 1 - root.t * root.t * 0.85;
+    }
+}
+
+component Pill inherits Rectangle {
+    in property <string> text;
+    in property <color> ink: Theme.text;
+    height: 36px;
+    width: t.preferred-width + 28px;
+    border-radius: 18px;
+    background: Theme.panel;
+    t := Text { text: root.text; color: root.ink; font-size: 14px; font-weight: 700; }
+}
+
+component TrainerKeyboard inherits Keyboard {
+    // C3 … C6 (white key 16 from A0, 22 white keys).
+    first-white: 16;
+    white-count: 22;
+    show-octaves: true;
+}
+
+component LevelCard inherits Rectangle {
+    in property <TrainerLevel> level;
+    callback clicked;
+    border-radius: 18px;
+    clip: true;
+    background: Theme.panel;
+    if !level.locked: Cover { tone: level.color; icon: 0; has-image: false; icon-scale: 0; }
+    VerticalLayout {
+        padding: 16px;
+        padding-left: 18px;
+        spacing: 6px;
+        opacity: level.locked ? 0.5 : 1;
+        HorizontalLayout {
+            Rectangle {
+                width: 36px;
+                height: 36px;
+                border-radius: 10px;
+                background: #0004;
+                Text { text: level.id + 1; font-weight: 800; font-size: 17px; color: white; }
+            }
+            Rectangle { horizontal-stretch: 1; }
+            Text {
+                text: (level.stars >= 1 ? "★" : "☆") + (level.stars >= 2 ? "★" : "☆") + (level.stars >= 3 ? "★" : "☆");
+                font-size: 20px;
+                color: level.stars > 0 ? #ffd27a : #ffffff99;
+                vertical-alignment: center;
+            }
+        }
+        Text { text: level.title; font-size: 17px; font-weight: 800; color: white; overflow: elide; }
+        Text { text: level.subtitle; font-size: 12.5px; color: #ffffffcc; wrap: word-wrap; vertical-stretch: 1; }
+        HorizontalLayout {
+            spacing: 5px;
+            alignment: start;
+            height: 24px;
+            for c in level.chords: Rectangle {
+                width: ct.preferred-width + 14px;
+                border-radius: 7px;
+                background: #0004;
+                ct := Text { text: c; font-size: 12px; font-weight: 700; color: white; }
+            }
+        }
+    }
+    if level.current: Rectangle { border-radius: 18px; border-width: 3px; border-color: Theme.accent; }
+    TouchArea { clicked => { root.clicked(); } }
+}
+
+component PhaseBox inherits Rectangle {
+    in property <int> number;
+    in property <string> title;
+    in property <string> text;
+    callback clicked;
+    height: lay.preferred-height;
+    border-radius: 16px;
+    background: ta.pressed ? Theme.panel2 : Theme.panel;
+    lay := HorizontalLayout {
+        padding: 14px;
+        spacing: 12px;
+        Rectangle {
+            width: 32px;
+            height: 32px;
+            border-radius: 9px;
+            background: root.number == 1 ? Theme.accent : Theme.panel2;
+            Text { text: root.number; font-weight: 800; color: root.number == 1 ? #111 : Theme.text; }
+        }
+        VerticalLayout {
+            spacing: 3px;
+            Text { text: root.title; font-size: 15px; font-weight: 700; color: Theme.text; }
+            Text { text: root.text; font-size: 12.5px; color: Theme.dim; wrap: word-wrap; }
+        }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+component TrainerPage inherits Rectangle {
+    // Levels
+    if AppState.trainer-view == 0: VerticalLayout {
+        padding: 20px;
+        padding-left: 28px;
+        padding-right: 28px;
+        spacing: 14px;
+        HorizontalLayout {
+            spacing: 12px;
+            height: 40px;
+            Text { text: @tr("Chord trainer"); font-size: 26px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            Pill { text: AppState.trainer-stars-total; ink: #ffd27a; }
+        }
+        grid := Rectangle {
+            vertical-stretch: 1;
+            property <length> gap: 14px;
+            property <length> cw: (self.width - 3 * self.gap) / 4;
+            property <length> ch: (self.height - self.gap) / 2;
+            for l[i] in AppState.trainer-levels: LevelCard {
+                x: Math.mod(i, 4) * (grid.cw + grid.gap);
+                y: Math.floor(i / 4) * (grid.ch + grid.gap);
+                width: grid.cw;
+                height: grid.ch;
+                level: l;
+                clicked => { AppState.trainer-open-level(l.id); }
+            }
+        }
+        HorizontalLayout {
+            spacing: 10px;
+            height: 46px;
+            SectionLabel { text: @tr("OPTIONS"); vertical-alignment: center; horizontal-stretch: 1; }
+            Btn { kind: AppState.trainer-fingering ? 1 : 0; text: @tr("Show fingering"); clicked => { AppState.trainer-toggle-fingering(); } }
+            Btn { kind: AppState.trainer-auto-hint ? 1 : 0; text: @tr("Hint after 6 s"); clicked => { AppState.trainer-toggle-auto-hint(); } }
+        }
+    }
+
+    // Background knowledge before a level
+    if AppState.trainer-view == 1: VerticalLayout {
+        padding: 18px;
+        padding-left: 26px;
+        padding-right: 26px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 16px;
+            vertical-stretch: 1;
+            Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 22px;
+                background: Theme.panel;
+                VerticalLayout {
+                    padding: 24px;
+                    padding-left: 28px;
+                    spacing: 10px;
+                    Text { text: AppState.trainer-level-title; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: Theme.dim; }
+                    Text { text: AppState.trainer-intro-heading; font-size: 25px; font-weight: 700; color: Theme.text; wrap: word-wrap; }
+                    for p in AppState.trainer-intro-paragraphs: Text { text: p; font-size: 15.5px; color: #d5dbea; wrap: word-wrap; }
+                    for r in AppState.trainer-intro-rules: Rectangle {
+                        height: 38px;
+                        border-radius: 10px;
+                        background: Theme.panel2;
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            Text { text: r; font-size: 15px; font-weight: 700; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                        }
+                    }
+                    Rectangle { }
+                }
+            }
+            VerticalLayout {
+                width: 320px;
+                spacing: 10px;
+                PhaseBox { number: 1; title: @tr("Getting to know"); text: @tr("Every chord once with a hint. Play it after."); clicked => { AppState.trainer-start(0); } }
+                PhaseBox { number: 2; title: @tr("Practice"); text: @tr("Random order, hints on demand. Mistakes come back more often."); clicked => { AppState.trainer-start(1); } }
+                PhaseBox { number: 3; title: @tr("Final round"); text: @tr("10 chords without hints. Faster and surer gives more stars."); clicked => { AppState.trainer-start(2); } }
+                Rectangle {
+                    vertical-stretch: 1;
+                    border-radius: 16px;
+                    background: Theme.panel;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 4px;
+                        alignment: start;
+                        SectionLabel { text: @tr("WHAT FOR?"); }
+                        Text { text: AppState.trainer-intro-why; font-size: 14px; color: #d5dbea; wrap: word-wrap; }
+                    }
+                }
+            }
+        }
+        TrainerKeyboard { height: 120px; }
+        HorizontalLayout {
+            spacing: 10px;
+            height: 50px;
+            Btn { kind: 3; icon: Icons.back; has-icon: true; text: @tr("Levels"); clicked => { AppState.trainer-show-levels(); } }
+            Btn { text: @tr("Listen"); icon: Icons.speaker; has-icon: true; clicked => { AppState.trainer-listen(); } }
+            Rectangle { horizontal-stretch: 1; }
+            Btn { kind: 1; text: @tr("Let's go"); icon: Icons.play; has-icon: true; font-size: 17px; pad: 26px; clicked => { AppState.trainer-start(0); } }
+        }
+    }
+
+    // Exercise
+    if AppState.trainer-view == 2: VerticalLayout {
+        padding: 16px;
+        padding-left: 26px;
+        padding-right: 26px;
+        spacing: 12px;
+        HorizontalLayout {
+            spacing: 12px;
+            height: 44px;
+            Btn { kind: 3; icon: Icons.back; has-icon: true; text: @tr("Level"); clicked => { AppState.trainer-show-intro(); } }
+            VerticalLayout {
+                horizontal-stretch: 1;
+                alignment: center;
+                Rectangle {
+                    height: 12px;
+                    border-radius: 6px;
+                    background: Theme.panel2;
+                    clip: true;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width * clamp(AppState.trainer-progress, 0, 1);
+                        border-radius: 6px;
+                        background: AppState.trainer-success ? Theme.ok : Theme.accent;
+                        animate width { duration: 300ms; }
+                    }
+                }
+            }
+            Pill { text: AppState.trainer-count-text; y: 4px; }
+            Pill { text: AppState.trainer-phase-text; ink: AppState.trainer-phase == 2 ? #ffd27a : Theme.text; y: 4px; }
+            if AppState.trainer-streak > 1: Pill { text: AppState.trainer-streak + " " + @tr("in a row"); ink: Theme.ok; y: 4px; }
+        }
+        HorizontalLayout {
+            spacing: 16px;
+            vertical-stretch: 1;
+            card := Rectangle {
+                horizontal-stretch: 1;
+                border-radius: 22px;
+                clip: true;
+                background: AppState.trainer-success ? @radial-gradient(circle, #163d33 0%, Theme.panel 70%) : @radial-gradient(circle, #2a2340 0%, Theme.panel 70%);
+                border-width: AppState.trainer-success ? 3px : 0;
+                border-color: Theme.ok;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    Text {
+                        text: AppState.trainer-success ? AppState.trainer-praise : @tr("PLAY");
+                        font-size: AppState.trainer-success ? 46px : 13px;
+                        font-weight: AppState.trainer-success ? 900 : 700;
+                        letter-spacing: AppState.trainer-success ? 0 : 2px;
+                        color: AppState.trainer-success ? Theme.ok : Theme.dim;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: AppState.trainer-chord;
+                        font-size: 104px;
+                        font-weight: 900;
+                        color: AppState.trainer-success ? Theme.ok : Theme.text;
+                        horizontal-alignment: center;
+                    }
+                    Text { text: AppState.trainer-chord-long; font-size: 19px; color: Theme.dim; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        padding-top: 8px;
+                        spacing: 10px;
+                        alignment: center;
+                        height: 56px;
+                        for n in AppState.trainer-notes: Rectangle {
+                            width: max(56px, nt.preferred-width + 24px);
+                            border-radius: 12px;
+                            background: n.root ? #2d2440 : Theme.panel2;
+                            border-width: 2px;
+                            border-color: n.state == 1 ? Theme.ok : n.state == 2 ? #ffffff30 : Theme.line;
+                            nt := Text {
+                                text: n.name;
+                                font-size: 20px;
+                                font-weight: 800;
+                                color: n.state == 1 ? Theme.ok : n.state == 2 ? Theme.dim : Theme.text;
+                            }
+                        }
+                    }
+                }
+                Confetti { active: AppState.trainer-success; }
+                if AppState.trainer-success: Text {
+                    y: parent.height - 34px;
+                    text: @tr("tap for the next chord");
+                    font-size: 13px;
+                    color: Theme.dim;
+                    horizontal-alignment: center;
+                    width: parent.width;
+                }
+                TouchArea { clicked => { AppState.trainer-continue(); } }
+            }
+            VerticalLayout {
+                width: 300px;
+                spacing: 10px;
+                Rectangle {
+                    height: info.preferred-height;
+                    border-radius: 18px;
+                    background: Theme.panel;
+                    info := VerticalLayout {
+                        padding: 16px;
+                        spacing: 4px;
+                        SectionLabel {
+                            text: AppState.trainer-success ? @tr("DONE IN") : AppState.trainer-hint ? @tr("HINT") : @tr("YOU PLAY");
+                        }
+                        if AppState.trainer-success: Text { text: AppState.trainer-time-text; font-size: 30px; font-weight: 800; color: Theme.text; }
+                        if AppState.trainer-success: Text { text: AppState.trainer-time-detail; font-size: 14px; color: Theme.dim; wrap: word-wrap; }
+                        if !AppState.trainer-success && AppState.trainer-hint: Text { text: AppState.trainer-hint-text; font-size: 15px; color: #d5dbea; wrap: word-wrap; }
+                        if !AppState.trainer-success && !AppState.trainer-hint: Text {
+                            text: AppState.trainer-played != "" ? AppState.trainer-played : "–";
+                            font-size: 22px;
+                            font-weight: 800;
+                            color: Theme.text;
+                        }
+                        if !AppState.trainer-success && AppState.trainer-feedback != "": Text { text: AppState.trainer-feedback; font-size: 14px; color: Theme.dim; wrap: word-wrap; }
+                    }
+                }
+                if AppState.trainer-hint-allowed && !AppState.trainer-success: Btn {
+                    kind: AppState.trainer-hint ? 1 : 0;
+                    text: AppState.trainer-hint ? @tr("Hide hint") : @tr("Show hint");
+                    icon: Icons.learn;
+                    has-icon: true;
+                    clicked => { AppState.trainer-toggle-hint(); }
+                }
+                Btn { text: @tr("Listen"); icon: Icons.speaker; has-icon: true; clicked => { AppState.trainer-listen(); } }
+                if !AppState.trainer-success: Btn { text: @tr("Skip"); icon: Icons.next; has-icon: true; clicked => { AppState.trainer-skip(); } }
+                Rectangle { }
+            }
+        }
+        TrainerKeyboard { height: 150px; }
+    }
+
+    // Result
+    if AppState.trainer-view == 3: HorizontalLayout {
+        padding: 30px;
+        spacing: 24px;
+        alignment: center;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 560px;
+                height: res.preferred-height;
+                border-radius: 24px;
+                background: @radial-gradient(circle, #2a2340 0%, Theme.panel 70%);
+                res := VerticalLayout {
+                    padding: 30px;
+                    spacing: 12px;
+                    Text { text: AppState.trainer-result-label; font-size: 12px; font-weight: 700; letter-spacing: 1px; color: Theme.dim; horizontal-alignment: center; }
+                    Text {
+                        text: (AppState.trainer-result-stars >= 1 ? "★" : "☆") + " " + (AppState.trainer-result-stars >= 2 ? "★" : "☆") + " " + (AppState.trainer-result-stars >= 3 ? "★" : "☆");
+                        font-size: 60px;
+                        color: #ffd27a;
+                        horizontal-alignment: center;
+                    }
+                    Text { text: AppState.trainer-result-title; font-size: 26px; font-weight: 700; color: Theme.text; horizontal-alignment: center; }
+                    HorizontalLayout {
+                        spacing: 10px;
+                        height: 70px;
+                        for v[i] in [AppState.trainer-result-correct, AppState.trainer-result-time, AppState.trainer-result-slowest]: Rectangle {
+                            border-radius: 14px;
+                            background: Theme.panel2;
+                            VerticalLayout {
+                                alignment: center;
+                                Text { text: v; font-size: 22px; font-weight: 800; color: Theme.text; horizontal-alignment: center; }
+                                Text {
+                                    text: i == 0 ? @tr("without hint") : i == 1 ? @tr("total time") : @tr("took longest");
+                                    font-size: 12px;
+                                    color: Theme.dim;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                        }
+                    }
+                    HorizontalLayout {
+                        padding-top: 8px;
+                        spacing: 10px;
+                        alignment: center;
+                        Btn { text: @tr("Again"); icon: Icons.reset; has-icon: true; clicked => { AppState.trainer-start(2); } }
+                        Btn { text: @tr("Levels"); clicked => { AppState.trainer-show-levels(); } }
+                        if AppState.trainer-has-next: Btn { kind: 1; text: @tr("Next level"); icon: Icons.next; has-icon: true; clicked => { AppState.trainer-next-level(); } }
+                    }
+                }
+            }
+        }
+        if AppState.trainer-has-jam: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 400px;
+                height: jam.preferred-height;
+                border-radius: 24px;
+                background: @linear-gradient(135deg, #40161e 0%, #d1495b 100%);
+                jam := VerticalLayout {
+                    padding: 24px;
+                    spacing: 10px;
+                    Text { text: @tr("NOW USE IT"); font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #ffd0d6; }
+                    Text { text: @tr("Accompany a song"); font-size: 24px; font-weight: 700; color: white; }
+                    Text { text: @tr("You can play every chord of this progression now."); font-size: 14px; color: #ffe3e7; wrap: word-wrap; }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        height: 52px;
+                        for c in AppState.trainer-jam-chords: Rectangle {
+                            border-radius: 12px;
+                            background: #0004;
+                            Text { text: c; font-size: 19px; font-weight: 800; color: white; }
+                        }
+                    }
+                    Btn { kind: 0; text: @tr("Start jam session"); icon: Icons.drums; has-icon: true; clicked => { AppState.trainer-jam(); } }
+                }
+            }
+        }
+    }
+}
+
 // ---------------------------------------------------------------- Settings
 
 component SettingRow inherits Rectangle {
@@ -2227,7 +2787,8 @@ export component AppWindow inherits Window {
         p == Page.jam ? @tr("Play") + "  ›  " + @tr("Jam Session") :
         p == Page.looper ? @tr("Loop Station") :
         p == Page.stats ? @tr("Statistics") :
-        p == Page.loops ? @tr("Loop Station") + "  ›  " + @tr("Saved loops") : "";
+        p == Page.loops ? @tr("Loop Station") + "  ›  " + @tr("Saved loops") :
+        p == Page.trainer ? @tr("Learn") + "  ›  " + @tr("Chord trainer") : "";
 
     if root.p != Page.player: VerticalLayout {
         StatusBar { crumb: root.crumb; }
@@ -2238,7 +2799,7 @@ export component AppWindow inherits Window {
                 horizontal-stretch: 1;
                 handle-swipe-right: true;
                 // The play view has a playable keyboard: sliding over it must not navigate.
-                enabled: root.p != Page.play && root.p != Page.jam && root.p != Page.looper;
+                enabled: root.p != Page.play && root.p != Page.jam && root.p != Page.looper && root.p != Page.trainer;
                 swiped => {
                     if self.current-position.x - self.pressed-position.x > 120px {
                         AppState.go-back();
@@ -2257,6 +2818,7 @@ export component AppWindow inherits Window {
                 if root.p == Page.jam: JamPage { }
                 if root.p == Page.stats: StatsPage { }
                 if root.p == Page.loops: LoopsPage { }
+                if root.p == Page.trainer: TrainerPage { }
                 if root.p == Page.looper: LoopPage { }
               }
             }

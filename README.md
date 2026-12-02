@@ -38,6 +38,14 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   bar count-in, optional quantization), each with its own sound and volume, shown as tiles
   with a note preview; add drum tracks in the jam styles; mute or delete tracks. Saved loops
   have their own page with preview, sorting and WAV export.
+- **Chord trainer** (in *Learn*): eight levels from the chords you always need (C, F, G,
+  Am, Dm, Em) to inversions, seventh chords, all 24 major and minor chords and rarer
+  colours. Each level starts with a short explanation of how its chords are built, then
+  goes through three phases: getting to know (with hints), practice (hints on demand,
+  mistakes come back more often) and a final round without hints that earns up to three
+  stars. Klimpa shows the chord and its notes; the hint marks the keys with note names and
+  fingering. A correct chord is praised with a little confetti, and after a level the
+  matching chord progression can be started in the jam session.
 - **Statistics**: practice time per day (playing and watching lessons), streak, totals,
   played notes and completed lessons; can be reset in *Setup*.
 - **Setup**: note names, UI language, rescanning media, resetting statistics and shutting

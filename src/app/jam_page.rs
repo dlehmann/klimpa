@@ -191,7 +191,7 @@ impl App {
         self.with_state(|s| s.set_jam_bpm(bpm as i32));
     }
 
-    fn jam_toggle(&mut self) {
+    pub(super) fn jam_toggle(&mut self) {
         if self.seq_mode == SeqMode::Jam {
             self.jam_stop();
             return;

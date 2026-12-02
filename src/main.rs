@@ -10,6 +10,7 @@ mod sf2;
 mod stats;
 mod state;
 mod synth;
+mod trainer;
 mod video;
 
 slint::include_modules!();

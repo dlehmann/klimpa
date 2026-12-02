@@ -24,6 +24,9 @@ pub struct ScreenKeyboard {
     white_notes: Vec<u8>,
     /// (position in white-key widths, note)
     black_keys: Vec<(f32, u8)>,
+    /// Visible range: first white key (index from the lowest) and number of white keys.
+    first_white: f32,
+    white_count: f32,
     /// Fingers that started on the keyboard and the key each one holds (if any).
     fingers: HashMap<u64, Option<u8>>,
     counts: [u8; 128],
@@ -40,11 +43,22 @@ impl ScreenKeyboard {
                 white_notes.push(note);
             }
         }
-        ScreenKeyboard { rect: (0.0, 0.0, 0.0, 0.0), white_notes, black_keys, fingers: HashMap::new(), counts: [0; 128] }
+        let white_count = white_notes.len() as f32;
+        ScreenKeyboard {
+            rect: (0.0, 0.0, 0.0, 0.0),
+            white_notes,
+            black_keys,
+            first_white: 0.0,
+            white_count,
+            fingers: HashMap::new(),
+            counts: [0; 128],
+        }
     }
 
-    pub fn set_rect(&mut self, x: f32, y: f32, w: f32, h: f32) {
+    pub fn set_rect(&mut self, x: f32, y: f32, w: f32, h: f32, first_white: f32, white_count: f32) {
         self.rect = (x, y, w, h);
+        self.first_white = first_white.max(0.0);
+        self.white_count = white_count.max(1.0);
     }
 
     fn contains(&self, x: f32, y: f32) -> bool {
@@ -56,11 +70,12 @@ impl ScreenKeyboard {
     /// `PianoKeyboard` in ui/widgets.slint).
     fn note_at(&self, x: f32, y: f32) -> Option<u8> {
         let (_, _, w, h) = self.rect;
-        let kw = (w - 8.0) / self.white_notes.len() as f32;
+        let kw = (w - 8.0) / self.white_count;
         if kw <= 0.0 {
             return None;
         }
-        let (kx, ky) = (x - 4.0, y - 4.0);
+        // Position in white-key widths from the lowest key.
+        let (kx, ky) = (x - 4.0 + self.first_white * kw, y - 4.0);
         let key_h = h - 8.0;
         if ky < key_h * 0.62 {
             if let Some(&(_, note)) = self.black_keys.iter().find(|(pos, _)| kx >= pos * kw && kx < (pos + 0.62) * kw) {
@@ -78,7 +93,10 @@ impl App {
             let s = ui.global::<AppState>();
             s.get_loading() || s.get_confirm_open()
         });
-        !busy && matches!(self.current_page(), Page::Play | Page::Player | Page::Jam | Page::Looper)
+        let page = self.current_page();
+        !busy
+            && (matches!(page, Page::Play | Page::Player | Page::Jam | Page::Looper)
+                || (page == Page::Trainer && self.trainer_keyboard_shown()))
     }
 
     fn press_note(&mut self, note: u8) {
@@ -196,11 +214,15 @@ mod tests {
     fn hit_test() {
         let mut kb = ScreenKeyboard::new(21, 108);
         // 52 white keys of 20 px + 4 px border on each side.
-        kb.set_rect(0.0, 0.0, 52.0 * 20.0 + 8.0, 108.0);
+        kb.set_rect(0.0, 0.0, 52.0 * 20.0 + 8.0, 108.0, 0.0, 52.0);
         assert_eq!(kb.note_at(4.0 + 10.0, 100.0), Some(21)); // A0
         assert_eq!(kb.note_at(4.0 + 2.0 * 20.0 + 10.0, 100.0), Some(24)); // C1
         // C#1 sits at 2.69 white keys, upper part of the keyboard.
         assert_eq!(kb.note_at(4.0 + 2.8 * 20.0, 20.0), Some(25));
         assert_eq!(kb.note_at(4.0 + 2.8 * 20.0, 90.0), Some(24));
+        // Three octaves from C3 (white key 16): the first key is C3, C#3 above it.
+        kb.set_rect(0.0, 0.0, 22.0 * 20.0 + 8.0, 108.0, 16.0, 22.0);
+        assert_eq!(kb.note_at(4.0 + 10.0, 100.0), Some(48));
+        assert_eq!(kb.note_at(4.0 + 0.8 * 20.0, 20.0), Some(49));
     }
 }

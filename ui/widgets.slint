@@ -39,6 +39,39 @@ export struct PianoKey {
     on: bool,
     // Tone of the current jam chord: 0 = no, 1 = chord tone, 2 = root.
     hint: int,
+    // Note name shown on the key (chord trainer hints).
+    label: string,
+    // Suggested finger (1 = thumb … 5), 0 = none.
+    finger: int,
+    // 0 = normal, 1 = right (green), 2 = wrong (red).
+    mark: int,
+}
+
+// A level of the chord trainer.
+export struct TrainerLevel {
+    id: int,
+    title: string,
+    subtitle: string,
+    chords: [string],
+    stars: int,
+    locked: bool,
+    current: bool,
+    color: int,
+}
+
+// A tone of the wanted chord: 0 = neutral, 1 = played, 2 = still missing.
+export struct TrainerNote {
+    name: string,
+    root: bool,
+    state: int,
+}
+
+export struct ConfettiPiece {
+    dx: float,
+    dy: float,
+    color: int,
+    size: float,
+    round: bool,
 }
 
 export struct StatDay {
@@ -423,17 +456,22 @@ export component Stepper inherits HorizontalLayout {
 // so raw touch events can be matched; mouse input comes through `pointer`.
 export component PianoKeyboard inherits Rectangle {
     in property <[PianoKey]> keys;
-    // Window position and size of the keyboard.
-    callback geometry(length, length, length, length);
+    // Visible range in white keys from A0 (default: all 88 keys).
+    in property <float> first-white: 0;
+    in property <float> white-count: 52;
+    // Label every C with its octave (C3, C4, …).
+    in property <bool> show-octaves;
+    // Window position, size and visible range of the keyboard.
+    callback geometry(length, length, length, length, float, float);
     // 0 = down, 1 = move, 2 = up; coordinates relative to the keyboard.
     callback pointer(int, length, length);
-    property <length> kw: (self.width - 8px) / 52;
+    property <length> kw: (self.width - 8px) / root.white-count;
     background: black;
     border-radius: 8px;
     clip: true;
 
     function report() {
-        root.geometry(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+        root.geometry(self.absolute-position.x, self.absolute-position.y, self.width, self.height, root.first-white, root.white-count);
     }
     init => { root.report(); }
     changed absolute-position => { root.report(); }
@@ -441,18 +479,48 @@ export component PianoKeyboard inherits Rectangle {
     changed height => { root.report(); }
 
     for k in root.keys: Rectangle {
-        x: 4px + k.pos * root.kw;
+        x: 4px + (k.pos - root.first-white) * root.kw;
         y: 4px;
+        visible: k.pos > root.first-white - 0.5 && k.pos < root.first-white + root.white-count - 0.3;
         width: k.black ? root.kw * 0.62 : root.kw - 1.5px;
         height: k.black ? (root.height - 8px) * 0.62 : root.height - 8px;
         border-radius: 3px;
-        background: k.on
+        background: k.mark == 1
+            ? (k.black ? @linear-gradient(180deg, #5fe0a6 0%, #1f9e66 100%) : @linear-gradient(180deg, #9af0c7 0%, #3ccf8e 100%))
+            : k.mark == 2
+            ? (k.black ? @linear-gradient(180deg, #ff8f9b 0%, #c7303f 100%) : @linear-gradient(180deg, #ffb3bb 0%, #ff5d6c 100%))
+            : k.on
             ? (k.black ? @linear-gradient(180deg, #ffcf6a 0%, #c77c00 100%) : @linear-gradient(180deg, #ffd27a 0%, #f5a524 100%))
             : k.hint == 2
             ? (k.black ? @linear-gradient(180deg, #c9ccd3 0%, #8c919b 100%) : @linear-gradient(180deg, #b4b9c2 0%, #8f95a0 100%))
             : k.hint == 1
             ? (k.black ? @linear-gradient(180deg, #a9adb5 0%, #6f747d 100%) : @linear-gradient(180deg, #d3d6dc 0%, #b0b5be 100%))
             : (k.black ? @linear-gradient(180deg, #3a3a3a 0%, #0a0a0a 100%) : @linear-gradient(180deg, #f7f7f7 0%, #d4d4d4 100%));
+        // Finger number above the note name.
+        if k.finger > 0: Rectangle {
+            y: parent.height - (k.label != "" ? 50px : 30px);
+            width: 22px;
+            height: 22px;
+            border-radius: 11px;
+            background: #2a1240;
+            Text { text: k.finger; color: white; font-size: 12px; font-weight: 800; }
+        }
+        if k.label != "": Text {
+            y: parent.height - 24px;
+            text: k.label;
+            color: k.black ? white : #222;
+            font-size: k.black ? 11px : 14px;
+            font-weight: 800;
+            horizontal-alignment: center;
+        }
+        if root.show-octaves && k.label == "" && Math.mod(k.note, 12) == 0: Text {
+            y: parent.height - 18px;
+            text: "C" + (Math.floor(k.note / 12) - 1);
+            color: #888;
+            font-size: 10px;
+            font-weight: 700;
+            horizontal-alignment: center;
+        }
     }
     TouchArea {
         pointer-event(e) => {
