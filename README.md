@@ -1,3 +1,10 @@
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="assets/klimpa-logo-dark.svg">
+    <img src="assets/klimpa-logo.svg" alt="Klimpa" width="420">
+  </picture>
+</p>
+
 # Klimpa
 
 Klimpa turns a Linux tablet next to your digital piano into a practice companion. Connect

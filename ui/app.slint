@@ -232,11 +232,20 @@ component StatusBar inherits Rectangle {
         padding-left: 24px;
         padding-right: 24px;
         spacing: 22px;
-        Text {
-            text: "Klimpa";
-            font-weight: 800;
-            color: Theme.text;
-            vertical-alignment: center;
+        HorizontalLayout {
+            spacing: 9px;
+            Image {
+                source: @image-url("../assets/klimpa-icon.svg");
+                width: 26px;
+                height: 26px;
+                y: (parent.height - self.height) / 2;
+            }
+            Text {
+                text: "Klimpa";
+                font-weight: 800;
+                color: Theme.text;
+                vertical-alignment: center;
+            }
         }
         Text { text: root.crumb; color: Theme.text; vertical-alignment: center; font-size: 14px; }
         Rectangle { horizontal-stretch: 1; }
@@ -2199,6 +2208,7 @@ component StatsPage inherits VerticalLayout {
 
 export component AppWindow inherits Window {
     title: "Klimpa";
+    icon: @image-url("../assets/klimpa-icon.svg");
     preferred-width: 1280px;
     preferred-height: 720px;
     background: Theme.bg;
