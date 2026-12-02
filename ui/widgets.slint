@@ -1,0 +1,536 @@
+// Reusable building blocks.
+
+import { Theme, Icons } from "theme.slint";
+
+export struct Tile {
+    id: int,
+    title: string,
+    subtitle: string,
+    image: image,
+    has-image: bool,
+    icon: int,
+    color: int,
+    active: bool,
+    favorite: bool,
+    progress: float,
+    show-progress: bool,
+    badge: string,
+}
+
+export struct LessonRow {
+    id: int,
+    is-header: bool,
+    title: string,
+    subtitle: string,
+    // 0 = open, 1 = started, 2 = done
+    state: int,
+    progress: float,
+    current: bool,
+    // 0 = video, 1 = audio, 2 = image
+    kind: int,
+    thumb: image,
+    has-thumb: bool,
+}
+
+export struct PianoKey {
+    note: int,
+    pos: float,
+    black: bool,
+    on: bool,
+}
+
+export struct JamChord {
+    name: string,
+    beats: int,
+    active: bool,
+}
+
+export struct LoopTrack {
+    title: string,
+    subtitle: string,
+    muted: bool,
+    icon: int,
+    color: int,
+}
+
+export struct StaffNote {
+    step: int,
+    // 0 = none, 1 = sharp, 2 = flat
+    accidental: int,
+    shift: bool,
+}
+
+export component Btn inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    // 0 = normal, 1 = primary, 2 = danger outline, 3 = ghost (translucent), 4 = danger filled
+    in property <int> kind: 0;
+    in property <length> font-size: 15px;
+    in property <length> pad: 18px;
+    callback clicked;
+
+    min-height: 44px;
+    min-width: lay.preferred-width;
+    border-radius: 12px;
+    background: kind == 1 ? Theme.accent : kind == 3 ? #0006 : kind == 4 ? Theme.red : Theme.panel2;
+    border-width: kind == 1 || kind == 4 ? 0 : 1px;
+    border-color: kind == 2 ? Theme.red.with-alpha(0.4) : Theme.line;
+    opacity: ta.pressed ? 0.7 : 1.0;
+
+    lay := HorizontalLayout {
+        padding-left: root.pad;
+        padding-right: root.pad;
+        spacing: 8px;
+        alignment: center;
+        if root.has-icon: Image {
+            source: root.icon;
+            width: root.font-size * 1.1;
+            colorize: txt.color;
+            y: (parent.height - self.height) / 2;
+            height: self.width;
+        }
+        txt := Text {
+            text: root.text;
+            vertical-alignment: center;
+            font-size: root.font-size;
+            font-weight: 600;
+            color: root.kind == 1 ? #111 : root.kind == 2 ? Theme.red : root.kind == 4 ? white : Theme.text;
+        }
+    }
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component ProgressBar inherits Rectangle {
+    in property <float> value;
+    in property <color> fill: Theme.accent;
+    height: 5px;
+    border-radius: self.height / 2;
+    background: #000a;
+    clip: true;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.value, 0, 1);
+        background: root.fill;
+        border-radius: parent.border-radius;
+    }
+}
+
+// Cover image or, if missing, a gradient with an icon.
+export component Cover inherits Rectangle {
+    in property <image> source;
+    in property <bool> has-image;
+    in property <int> icon;
+    in property <int> tone;
+    in property <float> icon-scale: 0.42;
+    clip: true;
+    background: Theme.gradients[Math.mod(root.tone, Theme.gradients.length)];
+    if !root.has-image: Image {
+        source: Theme.icons[root.icon];
+        colorize: #ffffffe6;
+        width: min(parent.width, parent.height) * root.icon-scale;
+        height: self.width;
+    }
+    if root.has-image: Image {
+        source: root.source;
+        width: parent.width;
+        height: parent.height;
+        image-fit: cover;
+    }
+}
+
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> fill: Theme.accent;
+    in property <color> text-color: #111;
+    width: t.preferred-width + 16px;
+    height: 22px;
+    border-radius: 6px;
+    background: root.fill;
+    t := Text {
+        text: root.text;
+        font-size: 11px;
+        font-weight: 700;
+        color: root.text-color;
+    }
+}
+
+export component StarButton inherits Rectangle {
+    in property <bool> on;
+    callback clicked;
+    width: 40px;
+    height: 40px;
+    border-radius: 20px;
+    background: #0007;
+    Image {
+        source: root.on ? Icons.star-filled : Icons.star;
+        colorize: root.on ? Theme.accent : white;
+        width: 22px;
+        height: 22px;
+    }
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+export component TileCard inherits Rectangle {
+    in property <Tile> tile;
+    in property <length> cover-height: 140px;
+    in property <bool> show-star: false;
+    callback clicked;
+    callback star-clicked;
+
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    clip: true;
+    border-width: 2px;
+    border-color: root.tile.active ? Theme.accent : transparent;
+
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+
+    Cover {
+        x: 0;
+        y: 0;
+        width: parent.width;
+        height: root.cover-height;
+        source: root.tile.image;
+        has-image: root.tile.has-image;
+        icon: root.tile.icon;
+        tone: root.tile.color;
+    }
+
+    if root.tile.badge != "": Badge {
+        x: 10px;
+        y: 10px;
+        text: root.tile.badge;
+        fill: root.tile.active ? Theme.accent : root.tile.progress >= 1 ? Theme.ok : Theme.accent2;
+        text-color: root.tile.active ? #111 : white;
+    }
+
+    if root.show-star: StarButton {
+        x: parent.width - self.width - 8px;
+        y: 8px;
+        on: root.tile.favorite;
+        clicked => { root.star-clicked(); }
+    }
+
+    VerticalLayout {
+        y: root.cover-height;
+        height: parent.height - root.cover-height;
+        padding: 12px;
+        padding-top: 10px;
+        spacing: 3px;
+        Text {
+            text: root.tile.title;
+            font-size: 15px;
+            font-weight: 700;
+            color: Theme.text;
+            overflow: elide;
+        }
+        Text {
+            text: root.tile.subtitle;
+            font-size: 12.5px;
+            color: Theme.dim;
+            overflow: elide;
+        }
+        if root.tile.show-progress: ProgressBar {
+            value: root.tile.progress;
+            fill: root.tile.progress >= 1 ? Theme.ok : Theme.accent;
+        }
+        Rectangle { }
+    }
+
+    Rectangle {
+        background: ta.pressed ? #ffffff14 : transparent;
+    }
+}
+
+// Scrollable grid of tiles.
+export component TileGrid inherits Flickable {
+    in property <[Tile]> tiles;
+    in property <int> columns: 4;
+    in property <length> cover-height: 140px;
+    in property <bool> show-star: false;
+    in property <length> gap: 16px;
+    callback clicked(int);
+    callback star-clicked(int);
+
+    property <length> tile-w: (self.width - (root.columns - 1) * root.gap) / root.columns;
+    property <length> tile-h: root.cover-height + (root.tiles[0].show-progress ? 72px : 62px);
+
+    content-height: Math.ceil(root.tiles.length / root.columns) * (root.tile-h + root.gap);
+
+    for t[i] in root.tiles: TileCard {
+        x: Math.mod(i, root.columns) * (root.tile-w + root.gap);
+        y: Math.floor(i / root.columns) * (root.tile-h + root.gap);
+        width: root.tile-w;
+        height: root.tile-h;
+        tile: t;
+        cover-height: root.cover-height;
+        show-star: root.show-star;
+        clicked => { root.clicked(i); }
+        star-clicked => { root.star-clicked(i); }
+    }
+}
+
+// Horizontal strip of small favorite chips.
+export component ChipStrip inherits Flickable {
+    in property <[Tile]> tiles;
+    callback clicked(int);
+    height: 64px;
+    content-width: row.preferred-width;
+    row := HorizontalLayout {
+        spacing: 12px;
+        for t[i] in root.tiles: Rectangle {
+            width: chip.preferred-width;
+            border-radius: 12px;
+            background: Theme.panel;
+            border-width: 2px;
+            border-color: t.active ? Theme.accent : transparent;
+            chip := HorizontalLayout {
+                padding: 8px;
+                padding-right: 16px;
+                spacing: 10px;
+                Cover {
+                    width: 46px;
+                    height: 46px;
+                    border-radius: 8px;
+                    source: t.image;
+                    has-image: t.has-image;
+                    icon: t.icon;
+                    tone: t.color;
+                    icon-scale: 0.55;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Text { text: t.title; font-size: 14px; font-weight: 700; color: Theme.text; }
+                    Text { text: t.subtitle; font-size: 12px; color: Theme.dim; }
+                }
+            }
+            TouchArea {
+                clicked => { root.clicked(i); }
+            }
+        }
+    }
+}
+
+export component ValueSlider inherits VerticalLayout {
+    in property <string> label;
+    in property <float> value;
+    in property <color> fill: Theme.accent;
+    callback changed(float);
+    spacing: 8px;
+    HorizontalLayout {
+        Text { text: root.label; color: Theme.text; font-size: 14px; horizontal-stretch: 1; }
+        Text { text: Math.round(root.value); color: Theme.text; font-size: 14px; font-weight: 700; }
+    }
+    Rectangle {
+        height: 26px;
+        bar := ProgressBar {
+            height: 8px;
+            width: 100%;
+            value: root.value / 100;
+            fill: root.fill;
+        }
+        Rectangle {
+            x: bar.width * clamp(root.value / 100, 0, 1) - self.width / 2;
+            width: 20px;
+            height: 20px;
+            border-radius: 10px;
+            background: white;
+        }
+        TouchArea {
+            pointer-event(e) => {
+                if e.kind == PointerEventKind.down {
+                    root.changed(clamp(self.mouse-x / self.width * 100, 0, 100));
+                }
+            }
+            moved => {
+                if self.pressed {
+                    root.changed(clamp(self.mouse-x / self.width * 100, 0, 100));
+                }
+            }
+        }
+    }
+}
+
+export component Stepper inherits HorizontalLayout {
+    in property <string> label;
+    in property <int> value;
+    callback changed(int);
+    spacing: 8px;
+    alignment: stretch;
+    Text { text: root.label; color: Theme.text; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
+    Btn { text: "−"; pad: 0; width: 48px; clicked => { root.changed(-1); } }
+    Text {
+        text: root.value > 0 ? "+" + root.value : root.value;
+        width: 34px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-weight: 700;
+        color: Theme.text;
+    }
+    Btn { text: "+"; pad: 0; width: 48px; clicked => { root.changed(1); } }
+}
+
+// 88-key keyboard; keys are ordered white keys first, then black keys (drawn on top).
+// Hit testing happens in Rust (src/app/keyboard.rs, same geometry), which allows
+// several fingers at once and sliding over the keys. The keyboard reports where it is
+// so raw touch events can be matched; mouse input comes through `pointer`.
+export component PianoKeyboard inherits Rectangle {
+    in property <[PianoKey]> keys;
+    // Window position and size of the keyboard.
+    callback geometry(length, length, length, length);
+    // 0 = down, 1 = move, 2 = up; coordinates relative to the keyboard.
+    callback pointer(int, length, length);
+    property <length> kw: (self.width - 8px) / 52;
+    background: black;
+    border-radius: 8px;
+    clip: true;
+
+    function report() {
+        root.geometry(self.absolute-position.x, self.absolute-position.y, self.width, self.height);
+    }
+    init => { root.report(); }
+    changed absolute-position => { root.report(); }
+    changed width => { root.report(); }
+    changed height => { root.report(); }
+
+    for k in root.keys: Rectangle {
+        x: 4px + k.pos * root.kw;
+        y: 4px;
+        width: k.black ? root.kw * 0.62 : root.kw - 1.5px;
+        height: k.black ? (root.height - 8px) * 0.62 : root.height - 8px;
+        border-radius: 3px;
+        background: k.on
+            ? (k.black ? @linear-gradient(180deg, #ffcf6a 0%, #c77c00 100%) : @linear-gradient(180deg, #ffd27a 0%, #f5a524 100%))
+            : (k.black ? @linear-gradient(180deg, #3a3a3a 0%, #0a0a0a 100%) : @linear-gradient(180deg, #f7f7f7 0%, #d4d4d4 100%));
+    }
+    TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.pointer(0, self.mouse-x, self.mouse-y);
+            } else if e.kind == PointerEventKind.up || e.kind == PointerEventKind.cancel {
+                root.pointer(2, self.mouse-x, self.mouse-y);
+            }
+        }
+        moved => {
+            if self.pressed {
+                root.pointer(1, self.mouse-x, self.mouse-y);
+            }
+        }
+    }
+}
+
+// A row of selectable chips (single choice).
+export component ChoiceRow inherits Flickable {
+    in property <[Tile]> items;
+    in property <bool> show-subtitle: false;
+    callback clicked(int);
+    height: root.show-subtitle ? 64px : 48px;
+    content-width: row.preferred-width;
+    row := HorizontalLayout {
+        spacing: 10px;
+        for t[i] in root.items: Rectangle {
+            width: col.preferred-width;
+            border-radius: 12px;
+            background: t.active ? Theme.accent : Theme.panel2;
+            border-width: 1px;
+            border-color: t.active ? Theme.accent : Theme.line;
+            col := VerticalLayout {
+                padding-left: 16px;
+                padding-right: 16px;
+                alignment: center;
+                Text { text: t.title; font-size: 15px; font-weight: 700; color: t.active ? #111 : Theme.text; horizontal-alignment: center; }
+                if root.show-subtitle: Text { text: t.subtitle; font-size: 12px; color: t.active ? #333 : Theme.dim; horizontal-alignment: center; }
+            }
+            TouchArea { clicked => { root.clicked(i); } }
+        }
+    }
+}
+
+// Small toggle button with an icon.
+export component IconToggle inherits Rectangle {
+    in property <image> icon;
+    in property <bool> on;
+    in property <string> text;
+    callback clicked;
+    min-width: lay.preferred-width;
+    height: 44px;
+    border-radius: 12px;
+    background: root.on ? Theme.accent : Theme.panel2;
+    border-width: root.on ? 0 : 1px;
+    border-color: Theme.line;
+    opacity: ta.pressed ? 0.7 : 1;
+    lay := HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 14px;
+        spacing: 8px;
+        alignment: center;
+        Image { source: root.icon; colorize: root.on ? #111 : Theme.text; width: 20px; height: 20px; y: (parent.height - 20px) / 2; }
+        if root.text != "": Text { text: root.text; font-weight: 600; color: root.on ? #111 : Theme.text; vertical-alignment: center; }
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Grand staff (treble + bass) showing the given notes as a chord.
+export component Staff inherits Rectangle {
+    in property <[StaffNote]> notes;
+    in property <[int]> ledger;
+    // Visible diatonic steps (C0 = 0, middle C = 28).
+    property <int> top-step: 46;
+    property <int> bottom-step: 10;
+    property <length> half: self.height / (root.top-step - root.bottom-step);
+    property <length> cx: self.width / 2;
+
+    for s in [18, 20, 22, 24, 26, 30, 32, 34, 36, 38]: Rectangle {
+        x: 0;
+        y: (root.top-step - s) * root.half;
+        width: root.width;
+        height: 1.2px;
+        background: Theme.dim;
+    }
+    // Brace line on the left.
+    Rectangle {
+        x: 0;
+        y: (root.top-step - 38) * root.half;
+        width: 2px;
+        height: (38 - 18) * root.half;
+        background: Theme.dim;
+    }
+    for s in root.ledger: Rectangle {
+        x: root.cx - root.half * 2.4;
+        y: (root.top-step - s) * root.half;
+        width: root.half * 4.8;
+        height: 1.2px;
+        background: Theme.dim;
+    }
+    for n in root.notes: Rectangle {
+        property <length> nx: root.cx + (n.shift ? root.half * 2.3 : 0);
+        x: self.nx - self.width / 2;
+        y: (root.top-step - n.step) * root.half - self.height / 2;
+        width: root.half * 2.6;
+        height: root.half * 2;
+        border-radius: self.height / 2;
+        background: Theme.accent;
+        if n.accidental != 0: Text {
+            x: -root.half * 2.4;
+            y: (parent.height - self.height) / 2;
+            text: n.accidental == 1 ? "♯" : "♭";
+            font-size: root.half * 3;
+            color: Theme.accent;
+        }
+    }
+}
+
+export component SectionLabel inherits Text {
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: Theme.dim;
+}

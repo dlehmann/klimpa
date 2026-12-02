@@ -1,0 +1,231 @@
+msgid ""
+msgstr ""
+"Content-Type: text/plain; charset=UTF-8\n"
+"Language: de\n"
+
+msgid "ALL SOUNDFONTS"
+msgstr "ALLE SOUNDFONTS"
+
+msgid "Audio output"
+msgstr "Audioausgabe"
+
+msgid "A–B loop"
+msgstr "A–B-Schleife"
+
+msgid "Back"
+msgstr "Zurück"
+
+msgid "CONTINUE LEARNING"
+msgstr "WEITERLERNEN"
+
+msgid "Cancel"
+msgstr "Abbrechen"
+
+msgid "Change sound"
+msgstr "Sound wechseln"
+
+msgid "Choose a sound"
+msgstr "Sound auswählen"
+
+msgid "Chorus"
+msgstr "Chorus"
+
+msgid "Continue learning"
+msgstr "Weiterlernen"
+
+msgid "Continue playing"
+msgstr "Weiterspielen"
+
+msgid "Course progress"
+msgstr "Kursfortschritt"
+
+msgid "DETECTED CHORD"
+msgstr "ERKANNTER AKKORD"
+
+msgid "FAVORITES"
+msgstr "FAVORITEN"
+
+msgid "Favorites"
+msgstr "Favoriten"
+
+msgid "Home"
+msgstr "Start"
+
+msgid "Language"
+msgstr "Sprache"
+
+msgid "Learn"
+msgstr "Lernen"
+
+msgid "MIDI keyboard"
+msgstr "MIDI-Keyboard"
+
+msgid "MY COURSES"
+msgstr "MEINE KURSE"
+
+msgid "Media folder"
+msgstr "Medienordner"
+
+msgid "Next"
+msgstr "Nächste"
+
+msgid "No MIDI keyboard"
+msgstr "Kein MIDI-Keyboard"
+
+msgid "No courses found. Put one folder per course into the videos folder."
+msgstr "Keine Kurse gefunden. Lege pro Kurs einen Ordner im Ordner „videos“ an."
+
+msgid "No favorites yet. Tap the star on an instrument to add it here."
+msgstr "Noch keine Favoriten. Tippe auf den Stern eines Instruments, um es hier hinzuzufügen."
+
+msgid "No sound selected"
+msgstr "Kein Sound gewählt"
+
+msgid "Note names"
+msgstr "Notennamen"
+
+msgid "Octave"
+msgstr "Oktave"
+
+msgid "Pedal"
+msgstr "Pedal"
+
+msgid "Play"
+msgstr "Spielen"
+
+msgid "Play something …"
+msgstr "Spiel etwas …"
+
+msgid "Previous"
+msgstr "Vorherige"
+
+msgid "Quit"
+msgstr "Beenden"
+
+msgid "Rescan media"
+msgstr "Medien neu einlesen"
+
+
+msgid "Reset course progress"
+msgstr "Kursfortschritt zurücksetzen"
+
+
+msgid "Resume"
+msgstr "Fortsetzen"
+
+msgid "Reverb"
+msgstr "Hall"
+
+msgid "SOUNDFONT"
+msgstr "SOUNDFONT"
+
+msgid "Setup"
+msgstr "Setup"
+
+msgid "Soundfonts"
+msgstr "Soundfonts"
+
+msgid "Transpose"
+msgstr "Transponieren"
+
+msgid "Volume"
+msgstr "Lautstärke"
+
+msgid "YOU PLAY"
+msgstr "DU SPIELST"
+
+msgid "not connected"
+msgstr "nicht verbunden"
+
+msgid "ACCOMPANIMENT"
+msgstr "BEGLEITUNG"
+
+msgid "ADD DRUM TRACK"
+msgstr "SCHLAGZEUGSPUR HINZUFÜGEN"
+
+msgid "Bass"
+msgstr "Bass"
+
+msgid "CHORD PROGRESSION"
+msgstr "AKKORDFOLGE"
+
+msgid "Cancel recording"
+msgstr "Aufnahme abbrechen"
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "Drums"
+msgstr "Schlagzeug"
+
+msgid "Jam Session"
+msgstr "Jam Session"
+
+msgid "KEY"
+msgstr "TONART"
+
+msgid "Loop Station"
+msgstr "Loop Station"
+
+msgid "Loops"
+msgstr "Loops"
+
+msgid "NOW"
+msgstr "JETZT"
+
+msgid "New"
+msgstr "Neu"
+
+msgid "Next track"
+msgstr "Nächste Spur"
+
+msgid "No saved loops yet."
+msgstr "Noch keine gespeicherten Loops."
+
+msgid "No tracks yet. Choose a sound, press record and play – after a one bar count-in the loop is recorded and repeats."
+msgstr "Noch keine Spuren. Sound wählen, Aufnahme drücken und spielen – nach einem Takt Einzählen wird der Loop aufgenommen und wiederholt."
+
+msgid "Play along with a band"
+msgstr "Mit Band-Begleitung spielen"
+
+msgid "Press start and play along"
+msgstr "Start drücken und mitspielen"
+
+msgid "Quantize"
+msgstr "Quantisieren"
+
+msgid "Record"
+msgstr "Aufnahme"
+
+msgid "Record, layer, export"
+msgstr "Aufnehmen, schichten, exportieren"
+
+msgid "SAVED LOOPS"
+msgstr "GESPEICHERTE LOOPS"
+
+msgid "STYLE"
+msgstr "STIL"
+
+msgid "Save"
+msgstr "Speichern"
+
+msgid "Start"
+msgstr "Start"
+
+msgid "Stop"
+msgstr "Stopp"
+
+msgid "TRACKS"
+msgstr "SPUREN"
+
+msgid "Watched"
+msgstr "Gesehen"
+
+msgid "bars"
+msgstr "Takte"
+
+msgid "next:"
+msgstr "als Nächstes:"
+
+msgid "✓ YOU PLAY IT"
+msgstr "✓ GETROFFEN"

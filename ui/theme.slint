@@ -1,0 +1,73 @@
+// Colors, gradients and icons shared by all screens.
+
+export global Theme {
+    out property <color> bg: #0d0f16;
+    out property <color> panel: #161a25;
+    out property <color> panel2: #1d2230;
+    out property <color> line: #2a3042;
+    out property <color> text: #eef1f8;
+    out property <color> dim: #8a93a8;
+    out property <color> accent: #f5a524;
+    out property <color> accent2: #7c5cff;
+    out property <color> ok: #3ccf8e;
+    out property <color> red: #ff5d6c;
+
+    out property <length> radius: 16px;
+
+    // Index must match GRADIENT_COUNT in src/library.rs.
+    out property <[brush]> gradients: [
+        @linear-gradient(135deg, #3b2a14 0%, #a8661a 100%),
+        @linear-gradient(135deg, #1a2b4a 0%, #3f7bd6 100%),
+        @linear-gradient(135deg, #2c1640 0%, #8c4bd1 100%),
+        @linear-gradient(135deg, #14362c 0%, #2fa577 100%),
+        @linear-gradient(135deg, #40161e 0%, #d1495b 100%),
+        @linear-gradient(135deg, #2e2e18 0%, #b3a33b 100%),
+        @linear-gradient(135deg, #162f3d 0%, #2bb3c9 100%),
+        @linear-gradient(135deg, #251c14 0%, #7a5c3a 100%),
+    ];
+
+    // Index must match `library::icon` in src/library.rs.
+    out property <[image]> icons: [
+        @image-url("icons/piano.svg"),
+        @image-url("icons/wave.svg"),
+        @image-url("icons/organ.svg"),
+        @image-url("icons/strings.svg"),
+        @image-url("icons/guitar.svg"),
+        @image-url("icons/drums.svg"),
+        @image-url("icons/choir.svg"),
+        @image-url("icons/bell.svg"),
+        @image-url("icons/brass.svg"),
+        @image-url("icons/learn.svg"),
+        @image-url("icons/note.svg"),
+    ];
+}
+
+export global Icons {
+    out property <image> home: @image-url("icons/home.svg");
+    out property <image> piano: @image-url("icons/piano.svg");
+    out property <image> learn: @image-url("icons/learn.svg");
+    out property <image> star: @image-url("icons/star.svg");
+    out property <image> star-filled: @image-url("icons/star-filled.svg");
+    out property <image> gear: @image-url("icons/gear.svg");
+    out property <image> play: @image-url("icons/play.svg");
+    out property <image> pause: @image-url("icons/pause.svg");
+    out property <image> check: @image-url("icons/check.svg");
+    out property <image> reset: @image-url("icons/reset.svg");
+    out property <image> back: @image-url("icons/back.svg");
+    out property <image> next: @image-url("icons/next.svg");
+    out property <image> prev: @image-url("icons/prev.svg");
+    out property <image> picture: @image-url("icons/image.svg");
+    out property <image> headphones: @image-url("icons/headphones.svg");
+    out property <image> drums: @image-url("icons/drums.svg");
+    out property <image> loop: @image-url("icons/loop.svg");
+    out property <image> record: @image-url("icons/record.svg");
+    out property <image> stop: @image-url("icons/stop.svg");
+    out property <image> metronome: @image-url("icons/metronome.svg");
+    out property <image> trash: @image-url("icons/trash.svg");
+    out property <image> save: @image-url("icons/save.svg");
+    out property <image> export: @image-url("icons/export.svg");
+    out property <image> plus: @image-url("icons/plus.svg");
+    out property <image> speaker: @image-url("icons/speaker.svg");
+    out property <image> mute: @image-url("icons/mute.svg");
+    out property <image> check-circle: @image-url("icons/check-circle.svg");
+}

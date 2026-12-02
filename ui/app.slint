@@ -1,0 +1,1671 @@
+// Main window and all screens.
+
+import { ListView } from "std-widgets.slint";
+import { Theme, Icons } from "theme.slint";
+import {
+    Tile, LessonRow, PianoKey, StaffNote, JamChord, LoopTrack, Btn, ProgressBar, Cover, Badge, StarButton,
+    TileCard, TileGrid, ChipStrip, ValueSlider, Stepper, PianoKeyboard, Staff, SectionLabel, ChoiceRow, IconToggle
+} from "widgets.slint";
+
+export { Tile, LessonRow, PianoKey, StaffNote, JamChord, LoopTrack }
+
+export enum Page { home, soundfonts, instruments, play, favorites, courses, course, player, settings, jam, looper }
+
+// Everything the screens show and every action they can trigger.
+export global AppState {
+    in-out property <Page> page: Page.home;
+
+    // Status
+    in property <bool> midi-connected;
+    in property <string> midi-name;
+    in property <string> clock;
+    in property <bool> loading;
+    in property <string> loading-text;
+    in property <string> message;
+
+    // Current sound
+    in property <string> sound-name;
+    in property <string> soundfont-name;
+    in property <Tile> current-sound;
+    in property <bool> has-sound;
+
+    // Play
+    in property <[Tile]> soundfonts;
+    in property <[Tile]> instruments;
+    in property <[Tile]> favorites;
+    in property <Tile> open-soundfont;
+    in property <string> chord;
+    in property <string> notes-text;
+    in property <bool> sustain;
+    in property <[PianoKey]> keys;
+    in property <[StaffNote]> staff-notes;
+    in property <[int]> ledger;
+    in property <float> volume;
+    in property <float> reverb;
+    in property <float> chorus;
+    in property <int> transpose;
+    in property <int> octave;
+
+    // Learn
+    in property <[Tile]> courses;
+    in property <Tile> course;
+    in property <string> course-stats;
+    in property <[LessonRow]> lessons;
+    in property <length> lessons-scroll-y;
+    in property <bool> has-continue;
+    in property <string> continue-course;
+    in property <string> continue-title;
+    in property <string> continue-subtitle;
+    in property <float> continue-progress;
+    in property <string> continue-time;
+    in property <string> learn-stats;
+    in property <string> play-stats;
+
+    // Player
+    in property <image> frame;
+    // 0 = video, 1 = audio, 2 = image
+    in property <int> lesson-kind;
+    in property <image> lesson-image;
+    in property <string> lesson-title;
+    in property <string> lesson-section;
+    in property <bool> playing;
+    in property <float> position;
+    in property <string> position-text;
+    in property <string> duration-text;
+    in property <string> speed-text: "1.0×";
+    in property <string> loop-text;
+    in property <bool> has-next;
+    in property <bool> has-prev;
+    in property <bool> lesson-done;
+
+    // Confirmation dialog
+    in property <bool> confirm-open;
+    in property <string> confirm-title;
+    in property <string> confirm-text;
+    in property <string> confirm-action;
+    in property <bool> confirm-delete;
+
+    // Jam session
+    in property <[Tile]> jam-progressions;
+    in property <[Tile]> jam-styles;
+    in property <[Tile]> jam-accomps;
+    in property <[string]> jam-keys;
+    in property <int> jam-key;
+    in property <bool> jam-bass;
+    in property <bool> jam-drums;
+    in property <int> jam-bpm;
+    in property <bool> jam-running;
+    in property <[JamChord]> jam-chords;
+    in property <string> jam-chord-now;
+    in property <string> jam-chord-next;
+    in property <string> jam-key-name;
+    in property <int> jam-beat: -1;
+    in property <bool> jam-match;
+
+    // Loop station
+    in property <string> loop-name;
+    in property <bool> loop-dirty;
+    in property <int> loop-bpm;
+    in property <int> loop-bars;
+    in property <bool> loop-bars-locked;
+    in property <string> loop-quantize-text;
+    in property <bool> loop-metronome;
+    in property <[LoopTrack]> loop-tracks;
+    in property <[Tile]> loop-saved;
+    in property <[string]> loop-drum-styles;
+    in property <int> loop-beats: 8;
+    in property <bool> loop-playing;
+    in property <bool> loop-recording;
+    in property <string> loop-status;
+    in property <float> loop-position;
+    in property <int> loop-beat: -1;
+
+    // Settings
+    in property <bool> german-notes;
+    in property <string> language;
+    in property <string> audio-device;
+    in property <string> media-root;
+    in property <string> version;
+
+    callback navigate(Page);
+    // Swipe from left to right: return to the previous screen.
+    callback go-back();
+    callback open-soundfont-at(int);
+    callback select-instrument(int);
+    callback toggle-instrument-favorite(int);
+    callback select-favorite(int);
+    callback toggle-favorite-at(int);
+    callback toggle-current-favorite();
+    callback set-volume(float);
+    callback set-reverb(float);
+    callback set-chorus(float);
+    callback change-transpose(int);
+    callback change-octave(int);
+    // On-screen keyboard: where it is (for raw touch events) and mouse input
+    callback keyboard-rect(length, length, length, length);
+    callback keyboard-pointer(int, length, length);
+
+    callback open-course(int);
+    callback continue-learning();
+    callback play-lesson(int);
+    callback ask-reset-lesson(int);
+    callback ask-reset-course();
+    callback toggle-lesson-done(int);
+    callback confirm-ok();
+    callback confirm-cancel();
+
+    callback player-toggle();
+    callback player-seek(float);
+    callback player-skip(float);
+    callback player-next();
+    callback player-prev();
+    callback player-close();
+    callback player-speed();
+    callback player-loop();
+    callback player-toggle-done();
+
+    callback jam-select-progression(int);
+    callback jam-select-key(int);
+    callback jam-select-style(int);
+    callback jam-select-accomp(int);
+    callback jam-toggle-bass();
+    callback jam-toggle-drums();
+    callback jam-change-bpm(int);
+    callback jam-toggle();
+
+    callback loop-toggle-play();
+    callback loop-record();
+    callback loop-toggle-metronome();
+    callback loop-change-bpm(int);
+    callback loop-set-bars(int);
+    callback loop-cycle-quantize();
+    callback loop-toggle-mute(int);
+    callback loop-delete-track(int);
+    callback loop-add-drums(int);
+    callback loop-new();
+    callback loop-save();
+    callback loop-export();
+    callback loop-open(int);
+    callback loop-delete-saved(int);
+
+    callback set-german-notes(bool);
+    callback set-language(string);
+    callback rescan();
+    callback quit();
+}
+
+// The on-screen keyboard wired to AppState.
+component Keyboard inherits PianoKeyboard {
+    keys: AppState.keys;
+    geometry(x, y, w, h) => { AppState.keyboard-rect(x, y, w, h); }
+    pointer(k, x, y) => { AppState.keyboard-pointer(k, x, y); }
+}
+
+component StatusBar inherits Rectangle {
+    in property <string> crumb;
+    height: 44px;
+    background: Theme.bg;
+    HorizontalLayout {
+        padding-left: 24px;
+        padding-right: 24px;
+        spacing: 22px;
+        Text {
+            text: "Klimpa";
+            font-weight: 800;
+            color: Theme.text;
+            vertical-alignment: center;
+        }
+        Text { text: root.crumb; color: Theme.text; vertical-alignment: center; font-size: 14px; }
+        Rectangle { horizontal-stretch: 1; }
+        if AppState.has-sound: Text {
+            text: "♪ " + AppState.sound-name;
+            color: Theme.dim;
+            font-size: 14px;
+            vertical-alignment: center;
+            overflow: elide;
+            max-width: 360px;
+        }
+        HorizontalLayout {
+            spacing: 6px;
+            Rectangle {
+                width: 8px;
+                height: 8px;
+                y: (parent.height - 8px) / 2;
+                border-radius: 4px;
+                background: AppState.midi-connected ? Theme.ok : Theme.red;
+            }
+            Text {
+                text: AppState.midi-connected ? "MIDI: " + AppState.midi-name : @tr("No MIDI keyboard");
+                color: Theme.dim;
+                font-size: 14px;
+                vertical-alignment: center;
+                overflow: elide;
+                max-width: 260px;
+            }
+        }
+        if AppState.sustain: Text { text: @tr("Pedal"); color: Theme.accent; font-size: 14px; vertical-alignment: center; }
+        Text { text: AppState.clock; color: Theme.dim; font-size: 14px; vertical-alignment: center; }
+    }
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+component SideItem inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> active;
+    callback clicked;
+    width: 76px;
+    height: 72px;
+    border-radius: 14px;
+    background: root.active ? Theme.panel2 : ta.pressed ? #ffffff10 : transparent;
+    VerticalLayout {
+        alignment: center;
+        spacing: 6px;
+        Image {
+            source: root.icon;
+            colorize: root.active ? Theme.accent : Theme.dim;
+            height: 28px;
+            width: 28px;
+            x: (parent.width - 28px) / 2;
+        }
+        Text {
+            text: root.label;
+            font-size: 11px;
+            horizontal-alignment: center;
+            color: root.active ? Theme.accent : Theme.dim;
+        }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component Sidebar inherits Rectangle {
+    width: 96px;
+    background: Theme.panel;
+    property <Page> p: AppState.page;
+    VerticalLayout {
+        padding-top: 18px;
+        padding-bottom: 14px;
+        spacing: 10px;
+        alignment: start;
+        SideItem {
+            x: 10px;
+            icon: Icons.home;
+            label: @tr("Home");
+            active: root.p == Page.home;
+            clicked => { AppState.navigate(Page.home); }
+        }
+        SideItem {
+            x: 10px;
+            icon: Icons.piano;
+            label: @tr("Play");
+            active: root.p == Page.play || root.p == Page.soundfonts || root.p == Page.instruments || root.p == Page.jam;
+            clicked => { AppState.navigate(Page.play); }
+        }
+        SideItem {
+            x: 10px;
+            icon: Icons.star;
+            label: @tr("Favorites");
+            active: root.p == Page.favorites;
+            clicked => { AppState.navigate(Page.favorites); }
+        }
+        SideItem {
+            x: 10px;
+            icon: Icons.learn;
+            label: @tr("Learn");
+            active: root.p == Page.courses || root.p == Page.course;
+            clicked => { AppState.navigate(Page.courses); }
+        }
+        SideItem {
+            x: 10px;
+            icon: Icons.loop;
+            label: @tr("Loops");
+            active: root.p == Page.looper;
+            clicked => { AppState.navigate(Page.looper); }
+        }
+    }
+    SideItem {
+        x: 10px;
+        y: parent.height - self.height - 14px;
+        icon: Icons.gear;
+        label: @tr("Setup");
+        active: root.p == Page.settings;
+        clicked => { AppState.navigate(Page.settings); }
+    }
+    Rectangle {
+        x: parent.width - 1px;
+        width: 1px;
+        background: Theme.line;
+    }
+}
+
+// ---------------------------------------------------------------- Home
+
+component BigCard inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> icon;
+    in property <int> tone;
+    in property <length> title-size: 46px;
+    callback clicked;
+    border-radius: 24px;
+    background: Theme.gradients[root.tone];
+    clip: true;
+    Image {
+        x: parent.width - self.width - 30px;
+        y: 30px;
+        source: root.icon;
+        width: min(170px, parent.height * 0.5);
+        height: self.width;
+        colorize: #ffffff59;
+    }
+    VerticalLayout {
+        padding: 34px;
+        alignment: end;
+        Text { text: root.title; font-size: root.title-size; font-weight: 800; color: white; overflow: elide; }
+        Text { text: root.subtitle; font-size: 17px; color: #ffffffcc; wrap: word-wrap; }
+    }
+    ta := TouchArea {
+        clicked => { root.clicked(); }
+    }
+    Rectangle { background: ta.pressed ? #ffffff14 : transparent; }
+}
+
+component ContinueCard inherits Rectangle {
+    in property <string> caption;
+    in property <string> title;
+    in property <string> subtitle;
+    in property <float> progress: -1;
+    in property <string> action;
+    in property <int> icon;
+    in property <int> tone;
+    in property <image> image;
+    in property <bool> has-image;
+    callback clicked;
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    height: 116px;
+    HorizontalLayout {
+        padding: 16px;
+        spacing: 18px;
+        Cover {
+            width: 84px;
+            height: 84px;
+            border-radius: 12px;
+            source: root.image;
+            has-image: root.has-image;
+            icon: root.icon;
+            tone: root.tone;
+            icon-scale: 0.55;
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: root.caption; color: Theme.dim; font-size: 14px; overflow: elide; }
+            Text { text: root.title; color: Theme.text; font-size: 19px; font-weight: 700; overflow: elide; }
+            if root.progress < 0: Text { text: root.subtitle; color: Theme.dim; font-size: 14px; overflow: elide; }
+            if root.progress >= 0: ProgressBar { value: root.progress; }
+        }
+        VerticalLayout {
+            alignment: center;
+            Btn {
+                kind: 1;
+                text: root.action;
+                icon: Icons.play;
+                has-icon: true;
+                clicked => { root.clicked(); }
+            }
+        }
+    }
+    TouchArea {
+        clicked => { root.clicked(); }
+    }
+}
+
+component HomePage inherits VerticalLayout {
+    padding: 40px;
+    padding-left: 56px;
+    padding-right: 56px;
+    spacing: 30px;
+    HorizontalLayout {
+        spacing: 30px;
+        vertical-stretch: 1;
+        BigCard {
+            title: @tr("Play");
+            subtitle: AppState.play-stats;
+            icon: Icons.piano;
+            tone: 0;
+            clicked => { AppState.navigate(Page.play); }
+        }
+        BigCard {
+            title: @tr("Learn");
+            subtitle: AppState.learn-stats;
+            icon: Icons.learn;
+            tone: 2;
+            clicked => { AppState.navigate(Page.courses); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 30px;
+        height: 150px;
+        BigCard {
+            title: @tr("Jam Session");
+            subtitle: @tr("Play along with a band");
+            icon: Icons.drums;
+            tone: 4;
+            title-size: 32px;
+            clicked => { AppState.navigate(Page.jam); }
+        }
+        BigCard {
+            title: @tr("Loop Station");
+            subtitle: @tr("Record, layer, export");
+            icon: Icons.loop;
+            tone: 6;
+            title-size: 32px;
+            clicked => { AppState.navigate(Page.looper); }
+        }
+    }
+    HorizontalLayout {
+        spacing: 30px;
+        ContinueCard {
+            horizontal-stretch: 1;
+            caption: @tr("Continue playing");
+            title: AppState.has-sound ? AppState.current-sound.title : @tr("Choose a sound");
+            subtitle: AppState.current-sound.subtitle;
+            action: @tr("Play");
+            icon: AppState.current-sound.icon;
+            tone: AppState.current-sound.color;
+            image: AppState.current-sound.image;
+            has-image: AppState.current-sound.has-image;
+            clicked => { AppState.navigate(AppState.has-sound ? Page.play : Page.soundfonts); }
+        }
+        if AppState.has-continue: ContinueCard {
+            horizontal-stretch: 1;
+            caption: @tr("Continue learning") + " · " + AppState.continue-course;
+            title: AppState.continue-title;
+            progress: AppState.continue-progress;
+            action: AppState.continue-time;
+            icon: 9;
+            tone: 2;
+            clicked => { AppState.continue-learning(); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Play: soundfonts, instruments, favorites
+
+component SoundfontsPage inherits VerticalLayout {
+    padding: 26px;
+    padding-left: 32px;
+    padding-right: 32px;
+    spacing: 12px;
+    if AppState.favorites.length > 0: SectionLabel { text: "★ " + @tr("FAVORITES"); }
+    if AppState.favorites.length > 0: ChipStrip {
+        tiles: AppState.favorites;
+        clicked(i) => { AppState.select-favorite(i); }
+    }
+    SectionLabel { text: @tr("ALL SOUNDFONTS"); }
+    TileGrid {
+        vertical-stretch: 1;
+        tiles: AppState.soundfonts;
+        columns: 4;
+        cover-height: 150px;
+        clicked(i) => { AppState.open-soundfont-at(i); }
+    }
+}
+
+component InstrumentsPage inherits VerticalLayout {
+    Rectangle {
+        height: 150px;
+        Cover {
+            source: AppState.open-soundfont.image;
+            has-image: AppState.open-soundfont.has-image;
+            icon: AppState.open-soundfont.icon;
+            tone: AppState.open-soundfont.color;
+            icon-scale: 0;
+        }
+        Rectangle { background: @linear-gradient(90deg, #000c 0%, #0000 80%); }
+        HorizontalLayout {
+            padding: 28px;
+            padding-left: 32px;
+            spacing: 20px;
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 0;
+                Btn {
+                    width: 52px;
+                    kind: 3;
+                    icon: Icons.back;
+                    has-icon: true;
+                    text: "";
+                    pad: 14px;
+                    clicked => { AppState.navigate(Page.soundfonts); }
+                }
+            }
+            VerticalLayout {
+                alignment: end;
+                Text { text: @tr("SOUNDFONT"); font-size: 13px; letter-spacing: 1px; color: #ffffffbb; }
+                Text { text: AppState.open-soundfont.title; font-size: 34px; font-weight: 800; color: white; overflow: elide; }
+                Text { text: AppState.open-soundfont.subtitle; color: #ffffffcc; }
+            }
+        }
+    }
+    VerticalLayout {
+      padding: 20px;
+      padding-left: 32px;
+      padding-right: 32px;
+      vertical-stretch: 1;
+      TileGrid {
+        vertical-stretch: 1;
+        tiles: AppState.instruments;
+        columns: 5;
+        cover-height: 116px;
+        show-star: true;
+        clicked(i) => { AppState.select-instrument(i); }
+        star-clicked(i) => { AppState.toggle-instrument-favorite(i); }
+      }
+    }
+}
+
+component FavoritesPage inherits VerticalLayout {
+    padding: 26px;
+    padding-left: 32px;
+    padding-right: 32px;
+    spacing: 14px;
+    Text { text: @tr("Favorites"); font-size: 26px; font-weight: 700; color: Theme.text; }
+    if AppState.favorites.length == 0: Text {
+        text: @tr("No favorites yet. Tap the star on an instrument to add it here.");
+        color: Theme.dim;
+        font-size: 16px;
+    }
+    TileGrid {
+        vertical-stretch: 1;
+        tiles: AppState.favorites;
+        columns: 5;
+        cover-height: 120px;
+        show-star: true;
+        clicked(i) => { AppState.select-favorite(i); }
+        star-clicked(i) => { AppState.toggle-favorite-at(i); }
+    }
+}
+
+// ---------------------------------------------------------------- Play view
+
+component PlayPage inherits VerticalLayout {
+    padding: 22px;
+    padding-left: 28px;
+    padding-right: 28px;
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 18px;
+        vertical-stretch: 1;
+        // Instrument
+        Rectangle {
+            width: 250px;
+            border-radius: Theme.radius;
+            background: Theme.panel;
+            clip: true;
+            VerticalLayout {
+                Cover {
+                    vertical-stretch: 1;
+                    source: AppState.current-sound.image;
+                    has-image: AppState.current-sound.has-image;
+                    icon: AppState.current-sound.icon;
+                    tone: AppState.current-sound.color;
+                }
+                VerticalLayout {
+                    padding: 14px;
+                    spacing: 10px;
+                    Text {
+                        text: AppState.has-sound ? AppState.current-sound.title : @tr("No sound selected");
+                        font-size: 19px;
+                        font-weight: 700;
+                        color: Theme.text;
+                        overflow: elide;
+                    }
+                    Text { text: AppState.current-sound.subtitle; font-size: 12.5px; color: Theme.dim; overflow: elide; }
+                    Btn {
+                        text: @tr("Change sound");
+                        clicked => { AppState.navigate(Page.soundfonts); }
+                    }
+                    Btn {
+                        kind: 1;
+                        text: @tr("Jam Session");
+                        icon: Icons.drums;
+                        has-icon: true;
+                        clicked => { AppState.navigate(Page.jam); }
+                    }
+                }
+            }
+            if AppState.has-sound: StarButton {
+                x: parent.width - self.width - 10px;
+                y: 10px;
+                on: AppState.current-sound.favorite;
+                clicked => { AppState.toggle-current-favorite(); }
+            }
+        }
+        // Chord display
+        Rectangle {
+            horizontal-stretch: 1;
+            border-radius: Theme.radius;
+            background: @radial-gradient(circle, #2a2340 0%, Theme.panel 70%);
+            VerticalLayout {
+                padding: 18px;
+                spacing: 8px;
+                alignment: center;
+                Text {
+                    text: @tr("DETECTED CHORD");
+                    font-size: 12px;
+                    letter-spacing: 2px;
+                    color: Theme.dim;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: AppState.chord != "" ? AppState.chord : "–";
+                    font-size: 96px;
+                    font-weight: 800;
+                    color: AppState.chord != "" ? Theme.text : Theme.line;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: AppState.notes-text != "" ? AppState.notes-text : @tr("Play something …");
+                    font-size: 20px;
+                    color: AppState.notes-text != "" ? Theme.accent : Theme.dim;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    Staff {
+                        width: 300px;
+                        height: 120px;
+                        notes: AppState.staff-notes;
+                        ledger: AppState.ledger;
+                    }
+                }
+            }
+        }
+        // Sound controls
+        Rectangle {
+            width: 290px;
+            border-radius: Theme.radius;
+            background: Theme.panel;
+            VerticalLayout {
+                padding: 18px;
+                spacing: 18px;
+                alignment: start;
+                ValueSlider {
+                    label: @tr("Volume");
+                    value: AppState.volume;
+                    changed(v) => { AppState.set-volume(v); }
+                }
+                ValueSlider {
+                    label: @tr("Reverb");
+                    value: AppState.reverb;
+                    fill: Theme.accent2;
+                    changed(v) => { AppState.set-reverb(v); }
+                }
+                ValueSlider {
+                    label: @tr("Chorus");
+                    value: AppState.chorus;
+                    fill: Theme.accent2;
+                    changed(v) => { AppState.set-chorus(v); }
+                }
+                Stepper {
+                    label: @tr("Transpose");
+                    value: AppState.transpose;
+                    changed(d) => { AppState.change-transpose(d); }
+                }
+                Stepper {
+                    label: @tr("Octave");
+                    value: AppState.octave;
+                    changed(d) => { AppState.change-octave(d); }
+                }
+                Rectangle { }
+            }
+        }
+    }
+    Keyboard { height: 120px; }
+    if AppState.favorites.length > 0: ChipStrip {
+        tiles: AppState.favorites;
+        clicked(i) => { AppState.select-favorite(i); }
+    }
+}
+
+// ---------------------------------------------------------------- Learn
+
+component CoursesPage inherits VerticalLayout {
+    if AppState.has-continue: Rectangle {
+        height: 270px;
+        Cover {
+            source: AppState.course.image;
+            has-image: false;
+            icon: 0;
+            tone: 2;
+            icon-scale: 0;
+        }
+        Rectangle { background: @linear-gradient(90deg, #120a22 30%, #120a2200 100%); }
+        Image {
+            x: parent.width - self.width - 80px;
+            y: 40px;
+            source: Icons.piano;
+            width: 190px;
+            height: 190px;
+            colorize: #ffffff40;
+        }
+        VerticalLayout {
+            padding: 34px;
+            padding-left: 40px;
+            alignment: end;
+            spacing: 4px;
+            Text { text: @tr("CONTINUE LEARNING"); color: Theme.accent; font-weight: 700; font-size: 13px; letter-spacing: 2px; }
+            Text { text: AppState.continue-course; font-size: 38px; font-weight: 800; color: white; overflow: elide; }
+            Text { text: AppState.continue-title + " · " + AppState.continue-subtitle; color: #ffffffd9; font-size: 16px; overflow: elide; }
+            HorizontalLayout {
+                padding-top: 10px;
+                padding-bottom: 14px;
+                ProgressBar { width: 380px; height: 6px; value: AppState.continue-progress; }
+                Rectangle { }
+            }
+            HorizontalLayout {
+                spacing: 12px;
+                alignment: start;
+                Btn {
+                    kind: 1;
+                    text: @tr("Resume");
+                    icon: Icons.play;
+                    has-icon: true;
+                    clicked => { AppState.continue-learning(); }
+                }
+            }
+        }
+    }
+    VerticalLayout {
+        padding: 22px;
+        padding-left: 40px;
+        padding-right: 40px;
+        spacing: 12px;
+        vertical-stretch: 1;
+        SectionLabel { text: @tr("MY COURSES"); }
+        if AppState.courses.length == 0: Text {
+            text: @tr("No courses found. Put one folder per course into the videos folder.");
+            color: Theme.dim;
+        }
+        TileGrid {
+            vertical-stretch: 1;
+            tiles: AppState.courses;
+            columns: 5;
+            cover-height: 110px;
+            clicked(i) => { AppState.open-course(i); }
+        }
+    }
+}
+
+component LessonItem inherits Rectangle {
+    in property <LessonRow> lesson;
+    callback clicked;
+    callback reset;
+    callback toggle-done;
+    height: root.lesson.is-header ? 44px : 72px;
+    border-radius: 12px;
+    background: root.lesson.is-header ? transparent : root.lesson.current ? Theme.panel2 : Theme.panel;
+    border-width: root.lesson.current ? 2px : 0;
+    border-color: Theme.accent;
+
+    if root.lesson.is-header: Text {
+        x: 6px;
+        y: parent.height - self.height - 6px;
+        text: root.lesson.title;
+        font-size: 13px;
+        font-weight: 700;
+        letter-spacing: 1px;
+        color: Theme.dim;
+        overflow: elide;
+        width: parent.width - 12px;
+    }
+
+    if !root.lesson.is-header: HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 16px;
+        // Thumbnail with status overlay
+        Rectangle {
+            width: 96px;
+            height: 54px;
+            y: (parent.height - 54px) / 2;
+            border-radius: 8px;
+            clip: true;
+            background: Theme.gradients[Math.mod(root.lesson.id, Theme.gradients.length)];
+            if root.lesson.has-thumb: Image { source: root.lesson.thumb; width: parent.width; height: parent.height; image-fit: cover; }
+            if !root.lesson.has-thumb: Image {
+                source: root.lesson.kind == 1 ? Icons.headphones : root.lesson.kind == 2 ? Icons.picture : Icons.play;
+                colorize: #ffffffcc;
+                width: 22px;
+                height: 22px;
+            }
+            if root.lesson.state == 2: Rectangle {
+                background: #0008;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 14px;
+                    background: Theme.ok;
+                    Image { source: Icons.check; colorize: #111; width: 16px; height: 16px; }
+                }
+            }
+            if root.lesson.state == 1: ProgressBar { y: parent.height - 5px; height: 5px; border-radius: 0; value: root.lesson.progress; }
+            if root.lesson.current: Rectangle { border-width: 2px; border-color: Theme.accent; border-radius: 8px; }
+        }
+        VerticalLayout {
+            alignment: center;
+            spacing: 3px;
+            horizontal-stretch: 1;
+            Text { text: root.lesson.title; font-size: 15px; font-weight: 700; color: Theme.text; overflow: elide; }
+            Text { text: root.lesson.subtitle; font-size: 12.5px; color: Theme.dim; overflow: elide; }
+        }
+        // Watched mark: tap to mark/unmark.
+        Rectangle {
+            width: 44px;
+            Image {
+                source: Icons.check-circle;
+                colorize: root.lesson.state == 2 ? Theme.ok : Theme.dim.with-alpha(0.5);
+                width: 28px;
+                height: 28px;
+            }
+            TouchArea { clicked => { root.toggle-done(); } }
+        }
+        Rectangle {
+            width: 44px;
+            if root.lesson.state != 0: Image { source: Icons.reset; colorize: Theme.dim; width: 22px; height: 22px; }
+            if root.lesson.state != 0: TouchArea { clicked => { root.reset(); } }
+        }
+    }
+
+    if !root.lesson.is-header: TouchArea {
+        width: parent.width - 120px;
+        x: 0;
+        clicked => { root.clicked(); }
+    }
+}
+
+component CoursePage inherits HorizontalLayout {
+    padding: 26px;
+    padding-left: 32px;
+    padding-right: 32px;
+    spacing: 28px;
+    VerticalLayout {
+        width: 300px;
+        spacing: 6px;
+        Cover {
+            height: 170px;
+            border-radius: Theme.radius;
+            source: AppState.course.image;
+            has-image: AppState.course.has-image;
+            icon: AppState.course.icon;
+            tone: AppState.course.color;
+        }
+        Text {
+            text: AppState.course.title;
+            font-size: 26px;
+            font-weight: 700;
+            color: Theme.text;
+            wrap: word-wrap;
+        }
+        Text { text: AppState.course-stats; color: Theme.dim; font-size: 14px; }
+        HorizontalLayout {
+            padding-top: 14px;
+            Text { text: @tr("Course progress"); color: Theme.text; horizontal-stretch: 1; }
+            Text { text: Math.round(AppState.course.progress * 100) + " %"; color: Theme.text; font-weight: 700; }
+        }
+        ProgressBar { height: 8px; value: AppState.course.progress; }
+        Rectangle { height: 14px; }
+        Btn {
+            kind: 1;
+            text: AppState.course.subtitle;
+            icon: Icons.play;
+            has-icon: true;
+            clicked => { AppState.continue-learning(); }
+        }
+        Btn {
+            kind: 2;
+            text: @tr("Reset course progress");
+            icon: Icons.reset;
+            has-icon: true;
+            clicked => { AppState.ask-reset-course(); }
+        }
+        Rectangle { }
+    }
+    list := ListView {
+        horizontal-stretch: 1;
+        // Scroll so that the current lesson is visible.
+        init => { self.content-y = -AppState.lessons-scroll-y; }
+        for row in AppState.lessons: VerticalLayout {
+            padding-bottom: 8px;
+            LessonItem {
+                lesson: row;
+                clicked => { AppState.play-lesson(row.id); }
+                reset => { AppState.ask-reset-lesson(row.id); }
+                toggle-done => { AppState.toggle-lesson-done(row.id); }
+            }
+        }
+    }
+}
+
+component ConfirmDialog inherits Rectangle {
+    background: #000b;
+    TouchArea { }
+    Rectangle {
+        width: 520px;
+        height: dlg.preferred-height;
+        border-radius: Theme.radius;
+        background: Theme.panel2;
+        border-width: 1px;
+        border-color: Theme.line;
+        dlg := VerticalLayout {
+            padding: 34px;
+            spacing: 14px;
+            Rectangle {
+                height: 70px;
+                Rectangle {
+                    width: 70px;
+                    height: 70px;
+                    border-radius: 35px;
+                    background: Theme.red.with-alpha(0.15);
+                    Image { source: AppState.confirm-delete ? Icons.trash : Icons.reset; colorize: Theme.red; width: 36px; height: 36px; }
+                }
+            }
+            Text {
+                text: AppState.confirm-title;
+                font-size: 26px;
+                font-weight: 700;
+                color: Theme.text;
+                horizontal-alignment: center;
+            }
+            Text {
+                text: AppState.confirm-text;
+                font-size: 15px;
+                color: Theme.dim;
+                horizontal-alignment: center;
+                wrap: word-wrap;
+            }
+            HorizontalLayout {
+                padding-top: 14px;
+                spacing: 14px;
+                alignment: center;
+                Btn { text: @tr("Cancel"); pad: 32px; clicked => { AppState.confirm-cancel(); } }
+                Btn { kind: 4; text: AppState.confirm-action; pad: 32px; clicked => { AppState.confirm-ok(); } }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Player
+
+// Small display of the chord being played.
+component ChordBox inherits Rectangle {
+    width: 132px;
+    border-radius: 10px;
+    background: Theme.panel;
+    VerticalLayout {
+        alignment: center;
+        Text { text: @tr("YOU PLAY"); font-size: 10px; letter-spacing: 2px; color: Theme.dim; horizontal-alignment: center; }
+        Text {
+            text: AppState.chord != "" ? AppState.chord : "–";
+            font-size: 28px;
+            font-weight: 800;
+            color: AppState.chord != "" ? Theme.text : Theme.line;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+}
+
+// Video on top, controls below it (never on top of the picture).
+component PlayerPage inherits Rectangle {
+    background: Theme.bg;
+    property <bool> controls: true;
+
+    VerticalLayout {
+        if root.controls: Rectangle {
+            height: 76px;
+            background: Theme.bg;
+            HorizontalLayout {
+                padding: 14px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 16px;
+                Btn {
+                    kind: 3;
+                    text: @tr("Back");
+                    icon: Icons.back;
+                    has-icon: true;
+                    clicked => { AppState.player-close(); }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    Text { text: AppState.lesson-section; color: Theme.dim; font-size: 14px; overflow: elide; }
+                    Text { text: AppState.lesson-title; color: white; font-size: 20px; font-weight: 700; overflow: elide; }
+                }
+                if AppState.has-sound: Rectangle {
+                    width: min(snd.preferred-width + 28px, 360px);
+                    border-radius: 12px;
+                    background: Theme.panel;
+                    snd := Text { text: "♪ " + AppState.sound-name; color: Theme.text; font-size: 13px; overflow: elide; width: parent.width - 28px; }
+                }
+            }
+        }
+
+        // Picture area: tap shows/hides the controls, double tap left/right skips 10 s,
+        // swipe down closes the player.
+        Rectangle {
+            vertical-stretch: 1;
+            background: black;
+            clip: true;
+            if AppState.lesson-kind == 0: Image {
+                source: AppState.frame;
+                width: parent.width;
+                height: parent.height;
+                image-fit: contain;
+            }
+            if AppState.lesson-kind == 1: Rectangle {
+                background: @radial-gradient(circle, #3a3550 0%, #0b0a12 70%);
+                Image { source: Icons.headphones; colorize: #ffffff40; width: min(200px, parent.height * 0.6); height: self.width; }
+            }
+            if AppState.lesson-kind == 2: Image {
+                source: AppState.lesson-image;
+                width: parent.width;
+                height: parent.height;
+                image-fit: contain;
+            }
+            SwipeGestureHandler {
+                handle-swipe-down: true;
+                swiped => {
+                    if self.current-position.y - self.pressed-position.y > 120px {
+                        AppState.player-close();
+                    }
+                }
+                TouchArea {
+                    clicked => { root.controls = !root.controls; }
+                    double-clicked => {
+                        if AppState.lesson-kind != 2 {
+                            AppState.player-skip(self.mouse-x < self.width / 2 ? -10 : 10);
+                        }
+                    }
+                }
+            }
+        }
+
+        Rectangle {
+            background: Theme.bg;
+            height: bottom.preferred-height;
+            bottom := VerticalLayout {
+                padding: 12px;
+                padding-left: 28px;
+                padding-right: 28px;
+                spacing: 10px;
+                HorizontalLayout {
+                    height: 72px;
+                    spacing: 12px;
+                    ChordBox { }
+                    Keyboard { horizontal-stretch: 1; }
+                }
+                if root.controls && AppState.lesson-kind != 2: HorizontalLayout {
+                    spacing: 14px;
+                    Text { text: AppState.position-text; color: white; font-size: 13px; vertical-alignment: center; }
+                    Rectangle {
+                        horizontal-stretch: 1;
+                        height: 24px;
+                        ProgressBar { height: 6px; width: 100%; value: AppState.position; }
+                        Rectangle {
+                            x: parent.width * clamp(AppState.position, 0, 1) - 8px;
+                            width: 16px;
+                            height: 16px;
+                            border-radius: 8px;
+                            background: Theme.accent;
+                        }
+                        TouchArea {
+                            clicked => { AppState.player-seek(self.mouse-x / self.width); }
+                        }
+                    }
+                    Text { text: AppState.duration-text; color: Theme.dim; font-size: 13px; vertical-alignment: center; }
+                }
+                if root.controls: HorizontalLayout {
+                    spacing: 12px;
+                    alignment: center;
+                    Btn {
+                        kind: 3;
+                        text: @tr("Previous");
+                        icon: Icons.prev;
+                        has-icon: true;
+                        opacity: AppState.has-prev ? 1 : 0.4;
+                        clicked => { AppState.player-prev(); }
+                    }
+                    if AppState.lesson-kind != 2: Btn { kind: 3; text: "↶ 10 s"; clicked => { AppState.player-skip(-10); } }
+                    if AppState.lesson-kind != 2: Btn {
+                        kind: 1;
+                        text: "";
+                        icon: AppState.playing ? Icons.pause : Icons.play;
+                        has-icon: true;
+                        font-size: 20px;
+                        pad: 28px;
+                        clicked => { AppState.player-toggle(); }
+                    }
+                    if AppState.lesson-kind != 2: Btn { kind: 3; text: "10 s ↷"; clicked => { AppState.player-skip(10); } }
+                    Btn {
+                        kind: 3;
+                        text: @tr("Next");
+                        icon: Icons.next;
+                        has-icon: true;
+                        opacity: AppState.has-next ? 1 : 0.4;
+                        clicked => { AppState.player-next(); }
+                    }
+                    Rectangle { width: 20px; }
+                    if AppState.lesson-kind != 2: Btn { kind: 3; text: AppState.speed-text; clicked => { AppState.player-speed(); } }
+                    if AppState.lesson-kind != 2: Btn {
+                        kind: AppState.loop-text != "" ? 1 : 3;
+                        text: AppState.loop-text != "" ? AppState.loop-text : @tr("A–B loop");
+                        clicked => { AppState.player-loop(); }
+                    }
+                    IconToggle {
+                        icon: Icons.check-circle;
+                        on: AppState.lesson-done;
+                        text: @tr("Watched");
+                        clicked => { AppState.player-toggle-done(); }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Jam session
+
+component Tempo inherits HorizontalLayout {
+    in property <int> bpm;
+    callback changed(int);
+    spacing: 8px;
+    Btn { text: "−"; pad: 0; width: 44px; clicked => { root.changed(-5); } }
+    Text {
+        text: root.bpm + " BPM";
+        min-width: 78px;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        font-weight: 700;
+        color: Theme.text;
+    }
+    Btn { text: "+"; pad: 0; width: 44px; clicked => { root.changed(5); } }
+}
+
+component JamPage inherits VerticalLayout {
+    padding: 20px;
+    padding-left: 28px;
+    padding-right: 28px;
+    spacing: 14px;
+    HorizontalLayout {
+        spacing: 18px;
+        vertical-stretch: 1;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            SectionLabel { text: @tr("CHORD PROGRESSION"); }
+            ChoiceRow {
+                items: AppState.jam-progressions;
+                show-subtitle: true;
+                clicked(i) => { AppState.jam-select-progression(i); }
+            }
+            HorizontalLayout {
+                padding-top: 6px;
+                SectionLabel { text: @tr("KEY"); horizontal-stretch: 1; }
+                Text { text: AppState.jam-key-name; color: Theme.dim; font-size: 13px; }
+            }
+            HorizontalLayout {
+                spacing: 6px;
+                height: 44px;
+                for k[i] in AppState.jam-keys: Rectangle {
+                    horizontal-stretch: 1;
+                    border-radius: 10px;
+                    background: i == AppState.jam-key ? Theme.accent : Theme.panel2;
+                    border-width: 1px;
+                    border-color: i == AppState.jam-key ? Theme.accent : Theme.line;
+                    Text { text: k; font-weight: 700; color: i == AppState.jam-key ? #111 : Theme.text; }
+                    TouchArea { clicked => { AppState.jam-select-key(i); } }
+                }
+            }
+            SectionLabel { text: @tr("STYLE"); }
+            ChoiceRow { items: AppState.jam-styles; clicked(i) => { AppState.jam-select-style(i); } }
+            SectionLabel { text: @tr("ACCOMPANIMENT"); }
+            ChoiceRow { items: AppState.jam-accomps; clicked(i) => { AppState.jam-select-accomp(i); } }
+            HorizontalLayout {
+                padding-top: 6px;
+                spacing: 10px;
+                alignment: start;
+                IconToggle { icon: Theme.icons[4]; text: @tr("Bass"); on: AppState.jam-bass; clicked => { AppState.jam-toggle-bass(); } }
+                IconToggle { icon: Icons.drums; text: @tr("Drums"); on: AppState.jam-drums; clicked => { AppState.jam-toggle-drums(); } }
+                Tempo { bpm: AppState.jam-bpm; changed(d) => { AppState.jam-change-bpm(d); } }
+                Btn { text: @tr("Change sound"); icon: Icons.piano; has-icon: true; clicked => { AppState.navigate(Page.soundfonts); } }
+            }
+            Rectangle { }
+        }
+        Rectangle {
+            width: 360px;
+            border-radius: Theme.radius;
+            background: @radial-gradient(circle, #2a2340 0%, Theme.panel 70%);
+            VerticalLayout {
+                padding: 20px;
+                spacing: 12px;
+                Text {
+                    text: AppState.jam-match ? @tr("✓ YOU PLAY IT") : @tr("NOW");
+                    font-size: 12px;
+                    letter-spacing: 2px;
+                    color: AppState.jam-match ? Theme.ok : Theme.dim;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: AppState.jam-chord-now != "" ? AppState.jam-chord-now : "–";
+                    font-size: 84px;
+                    font-weight: 800;
+                    color: AppState.jam-match ? Theme.ok : AppState.jam-chord-now != "" ? Theme.text : Theme.line;
+                    horizontal-alignment: center;
+                }
+                Text {
+                    text: AppState.jam-running ? @tr("next:") + " " + AppState.jam-chord-next : @tr("Press start and play along");
+                    font-size: 17px;
+                    color: Theme.dim;
+                    horizontal-alignment: center;
+                }
+                HorizontalLayout {
+                    alignment: center;
+                    spacing: 16px;
+                    for b in [0, 1, 2, 3]: Rectangle {
+                        width: 18px;
+                        height: 18px;
+                        border-radius: 9px;
+                        background: AppState.jam-beat == b ? (b == 0 ? Theme.accent : Theme.text) : Theme.line;
+                    }
+                }
+                Flickable {
+                    height: 44px;
+                    content-width: strip.preferred-width;
+                    strip := HorizontalLayout {
+                        spacing: 6px;
+                        alignment: center;
+                        for c in AppState.jam-chords: Rectangle {
+                            width: max(44px, ct.preferred-width + 16px);
+                            border-radius: 8px;
+                            background: c.active ? Theme.accent : Theme.panel2;
+                            ct := Text { text: c.name; font-weight: 700; color: c.active ? #111 : Theme.text; }
+                        }
+                    }
+                }
+                Rectangle { }
+                Btn {
+                    kind: AppState.jam-running ? 4 : 1;
+                    text: AppState.jam-running ? @tr("Stop") : @tr("Start");
+                    icon: AppState.jam-running ? Icons.stop : Icons.play;
+                    has-icon: true;
+                    font-size: 20px;
+                    min-height: 60px;
+                    clicked => { AppState.jam-toggle(); }
+                }
+            }
+        }
+    }
+    Keyboard { height: 110px; }
+}
+
+// ---------------------------------------------------------------- Loop station
+
+component LoopPage inherits VerticalLayout {
+    padding: 20px;
+    padding-left: 28px;
+    padding-right: 28px;
+    spacing: 12px;
+    // Transport
+    HorizontalLayout {
+        spacing: 10px;
+        Btn {
+            kind: AppState.loop-playing ? 0 : 1;
+            text: AppState.loop-playing ? @tr("Stop") : @tr("Play");
+            icon: AppState.loop-playing ? Icons.stop : Icons.play;
+            has-icon: true;
+            clicked => { AppState.loop-toggle-play(); }
+        }
+        Btn {
+            kind: AppState.loop-recording ? 4 : 2;
+            text: AppState.loop-recording ? @tr("Cancel recording") : @tr("Record");
+            icon: Icons.record;
+            has-icon: true;
+            clicked => { AppState.loop-record(); }
+        }
+        IconToggle { icon: Icons.metronome; on: AppState.loop-metronome; clicked => { AppState.loop-toggle-metronome(); } }
+        Tempo { bpm: AppState.loop-bpm; changed(d) => { AppState.loop-change-bpm(d); } }
+        Rectangle { width: 6px; }
+        for b in [1, 2, 4, 8]: Rectangle {
+            width: 50px;
+            border-radius: 10px;
+            background: AppState.loop-bars == b ? Theme.accent : Theme.panel2;
+            border-width: 1px;
+            border-color: AppState.loop-bars == b ? Theme.accent : Theme.line;
+            opacity: AppState.loop-bars-locked && AppState.loop-bars != b ? 0.35 : 1;
+            Text { text: b; font-weight: 700; color: AppState.loop-bars == b ? #111 : Theme.text; }
+            TouchArea { clicked => { AppState.loop-set-bars(b); } }
+        }
+        Text { text: @tr("bars"); color: Theme.dim; vertical-alignment: center; }
+        Rectangle { horizontal-stretch: 1; }
+        Btn { text: @tr("Quantize") + ": " + AppState.loop-quantize-text; clicked => { AppState.loop-cycle-quantize(); } }
+    }
+    // Status and position
+    Rectangle {
+        height: 58px;
+        border-radius: 12px;
+        background: Theme.panel;
+        VerticalLayout {
+            padding: 10px;
+            padding-left: 16px;
+            padding-right: 16px;
+            spacing: 8px;
+            HorizontalLayout {
+                Text {
+                    text: AppState.loop-status;
+                    color: AppState.loop-recording ? Theme.red : Theme.text;
+                    font-weight: 700;
+                    horizontal-stretch: 1;
+                    overflow: elide;
+                }
+                Text { text: AppState.loop-name + (AppState.loop-dirty ? " •" : ""); color: Theme.dim; overflow: elide; }
+            }
+            Rectangle {
+                height: 12px;
+                border-radius: 4px;
+                background: #000a;
+                clip: true;
+                Rectangle {
+                    x: 0;
+                    width: parent.width * clamp(AppState.loop-position, 0, 1);
+                    background: AppState.loop-recording ? Theme.red : Theme.accent;
+                }
+                for i in AppState.loop-beats: Rectangle {
+                    x: parent.width * i / AppState.loop-beats;
+                    width: Math.mod(i, 4) == 0 ? 2px : 1px;
+                    background: Math.mod(i, 4) == 0 ? #ffffff80 : #ffffff30;
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 18px;
+        vertical-stretch: 1;
+        VerticalLayout {
+            horizontal-stretch: 1;
+            spacing: 8px;
+            SectionLabel { text: @tr("TRACKS"); }
+            if AppState.loop-tracks.length == 0: Text {
+                text: @tr("No tracks yet. Choose a sound, press record and play – after a one bar count-in the loop is recorded and repeats.");
+                color: Theme.dim;
+                wrap: word-wrap;
+            }
+            ListView {
+                vertical-stretch: 1;
+                for t[i] in AppState.loop-tracks: VerticalLayout {
+                    padding-bottom: 6px;
+                    Rectangle {
+                        height: 56px;
+                        border-radius: 12px;
+                        background: Theme.panel;
+                        opacity: t.muted ? 0.55 : 1;
+                        HorizontalLayout {
+                            padding: 8px;
+                            padding-right: 10px;
+                            spacing: 12px;
+                            Cover { width: 40px; border-radius: 8px; icon: t.icon; tone: t.color; has-image: false; icon-scale: 0.6; }
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: (i + 1) + ". " + t.title; font-weight: 700; color: Theme.text; overflow: elide; }
+                                Text { text: t.subtitle; font-size: 12.5px; color: Theme.dim; overflow: elide; }
+                            }
+                            IconToggle { icon: t.muted ? Icons.mute : Icons.speaker; on: t.muted; clicked => { AppState.loop-toggle-mute(i); } }
+                            IconToggle { icon: Icons.trash; on: false; clicked => { AppState.loop-delete-track(i); } }
+                        }
+                    }
+                }
+            }
+            SectionLabel { text: @tr("ADD DRUM TRACK"); }
+            Flickable {
+                height: 44px;
+                content-width: drums.preferred-width;
+                drums := HorizontalLayout {
+                    spacing: 8px;
+                    for d[i] in AppState.loop-drum-styles: Rectangle {
+                        width: dt.preferred-width + 28px;
+                        border-radius: 10px;
+                        background: Theme.panel2;
+                        border-width: 1px;
+                        border-color: Theme.line;
+                        dt := Text { text: "+ " + d; font-weight: 600; color: Theme.text; }
+                        TouchArea { clicked => { AppState.loop-add-drums(i); } }
+                    }
+                }
+            }
+        }
+        VerticalLayout {
+            width: 340px;
+            spacing: 8px;
+            Rectangle {
+                height: 64px;
+                border-radius: 12px;
+                background: Theme.panel;
+                HorizontalLayout {
+                    padding: 8px;
+                    spacing: 10px;
+                    Cover {
+                        width: 48px;
+                        border-radius: 8px;
+                        source: AppState.current-sound.image;
+                        has-image: AppState.current-sound.has-image;
+                        icon: AppState.current-sound.icon;
+                        tone: AppState.current-sound.color;
+                        icon-scale: 0.6;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        Text { text: @tr("Next track"); font-size: 12px; color: Theme.dim; }
+                        Text { text: AppState.has-sound ? AppState.current-sound.title : @tr("No sound selected"); font-weight: 700; color: Theme.text; overflow: elide; }
+                    }
+                    Btn { text: @tr("Change"); clicked => { AppState.navigate(Page.soundfonts); } }
+                }
+            }
+            HorizontalLayout {
+                spacing: 8px;
+                Btn { horizontal-stretch: 1; text: @tr("New"); icon: Icons.plus; has-icon: true; pad: 10px; clicked => { AppState.loop-new(); } }
+                Btn { horizontal-stretch: 1; text: @tr("Save"); icon: Icons.save; has-icon: true; pad: 10px; clicked => { AppState.loop-save(); } }
+                Btn { horizontal-stretch: 1; text: "WAV"; icon: Icons.export; has-icon: true; pad: 10px; clicked => { AppState.loop-export(); } }
+            }
+            SectionLabel { text: @tr("SAVED LOOPS"); }
+            if AppState.loop-saved.length == 0: Text { text: @tr("No saved loops yet."); color: Theme.dim; }
+            ListView {
+                vertical-stretch: 1;
+                for l[i] in AppState.loop-saved: VerticalLayout {
+                    padding-bottom: 6px;
+                    Rectangle {
+                        height: 52px;
+                        border-radius: 12px;
+                        background: Theme.panel;
+                        border-width: l.active ? 2px : 0;
+                        border-color: Theme.accent;
+                        HorizontalLayout {
+                            padding-left: 12px;
+                            padding-right: 4px;
+                            VerticalLayout {
+                                alignment: center;
+                                horizontal-stretch: 1;
+                                Text { text: l.title; font-weight: 700; color: Theme.text; overflow: elide; }
+                                Text { text: l.subtitle; font-size: 12px; color: Theme.dim; overflow: elide; }
+                            }
+                            Rectangle {
+                                width: 44px;
+                                Image { source: Icons.trash; colorize: Theme.dim; width: 20px; height: 20px; }
+                                TouchArea { clicked => { AppState.loop-delete-saved(i); } }
+                            }
+                        }
+                        TouchArea {
+                            width: parent.width - 48px;
+                            x: 0;
+                            clicked => { AppState.loop-open(i); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+    Keyboard { height: 100px; }
+}
+
+// ---------------------------------------------------------------- Settings
+
+component SettingRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+    height: 56px;
+    border-radius: 12px;
+    background: Theme.panel;
+    HorizontalLayout {
+        padding-left: 18px;
+        padding-right: 18px;
+        spacing: 12px;
+        Text { text: root.label; color: Theme.text; font-size: 15px; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: root.value; color: Theme.dim; font-size: 15px; vertical-alignment: center; overflow: elide; }
+        @children
+    }
+}
+
+component SettingsPage inherits VerticalLayout {
+    padding: 26px;
+    padding-left: 32px;
+    padding-right: 32px;
+    spacing: 10px;
+    alignment: start;
+    Text { text: @tr("Setup"); font-size: 26px; font-weight: 700; color: Theme.text; }
+    SettingRow {
+        label: @tr("MIDI keyboard");
+        value: AppState.midi-connected ? AppState.midi-name : @tr("not connected");
+    }
+    SettingRow { label: @tr("Audio output"); value: AppState.audio-device; }
+    SettingRow { label: @tr("Media folder"); value: AppState.media-root; }
+    SettingRow {
+        label: @tr("Note names");
+        HorizontalLayout {
+            spacing: 8px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            Btn { text: "C D E F G A B"; kind: AppState.german-notes ? 0 : 1; clicked => { AppState.set-german-notes(false); } }
+            Btn { text: "C D E F G A H"; kind: AppState.german-notes ? 1 : 0; clicked => { AppState.set-german-notes(true); } }
+        }
+    }
+    SettingRow {
+        label: @tr("Language");
+        HorizontalLayout {
+            spacing: 8px;
+            padding-top: 6px;
+            padding-bottom: 6px;
+            Btn { text: "Deutsch"; kind: AppState.language == "de" ? 1 : 0; clicked => { AppState.set-language("de"); } }
+            Btn { text: "English"; kind: AppState.language == "en" ? 1 : 0; clicked => { AppState.set-language("en"); } }
+        }
+    }
+    HorizontalLayout {
+        padding-top: 14px;
+        spacing: 12px;
+        alignment: start;
+        Btn { text: @tr("Rescan media"); icon: Icons.reset; has-icon: true; clicked => { AppState.rescan(); } }
+        Btn { kind: 2; text: @tr("Quit"); clicked => { AppState.quit(); } }
+    }
+    Text { text: "Klimpa " + AppState.version; color: Theme.dim; font-size: 13px; }
+}
+
+// ---------------------------------------------------------------- Window
+
+export component AppWindow inherits Window {
+    title: "Klimpa";
+    preferred-width: 1280px;
+    preferred-height: 720px;
+    background: Theme.bg;
+    default-font-size: 15px;
+
+    property <Page> p: AppState.page;
+    property <string> crumb:
+        p == Page.home ? "" :
+        p == Page.soundfonts ? @tr("Play") + "  ›  " + @tr("Soundfonts") :
+        p == Page.instruments ? @tr("Play") + "  ›  " + AppState.open-soundfont.title :
+        p == Page.play ? @tr("Play") :
+        p == Page.favorites ? @tr("Favorites") :
+        p == Page.courses ? @tr("Learn") :
+        p == Page.course ? @tr("Learn") + "  ›  " + AppState.course.title :
+        p == Page.settings ? @tr("Setup") :
+        p == Page.jam ? @tr("Play") + "  ›  " + @tr("Jam Session") :
+        p == Page.looper ? @tr("Loop Station") : "";
+
+    if root.p != Page.player: VerticalLayout {
+        StatusBar { crumb: root.crumb; }
+        HorizontalLayout {
+            vertical-stretch: 1;
+            Sidebar { }
+            SwipeGestureHandler {
+                horizontal-stretch: 1;
+                handle-swipe-right: true;
+                // The play view has a playable keyboard: sliding over it must not navigate.
+                enabled: root.p != Page.play && root.p != Page.jam && root.p != Page.looper;
+                swiped => {
+                    if self.current-position.x - self.pressed-position.x > 120px {
+                        AppState.go-back();
+                    }
+                }
+              Rectangle {
+                clip: true;
+                if root.p == Page.home: HomePage { }
+                if root.p == Page.soundfonts: SoundfontsPage { }
+                if root.p == Page.instruments: InstrumentsPage { }
+                if root.p == Page.play: PlayPage { }
+                if root.p == Page.favorites: FavoritesPage { }
+                if root.p == Page.courses: CoursesPage { }
+                if root.p == Page.course: CoursePage { }
+                if root.p == Page.settings: SettingsPage { }
+                if root.p == Page.jam: JamPage { }
+                if root.p == Page.looper: LoopPage { }
+              }
+            }
+        }
+    }
+    if root.p == Page.player: PlayerPage { }
+
+    if AppState.confirm-open: ConfirmDialog { }
+
+    if AppState.loading: Rectangle {
+        background: #000a;
+        TouchArea { }
+        Rectangle {
+            width: lt.preferred-width + 60px;
+            height: 80px;
+            border-radius: Theme.radius;
+            background: Theme.panel2;
+            lt := Text { text: AppState.loading-text; color: Theme.text; font-size: 18px; }
+        }
+    }
+
+    if AppState.message != "": Rectangle {
+        y: parent.height - self.height - 24px;
+        width: mt.preferred-width + 40px;
+        height: 48px;
+        border-radius: 12px;
+        background: Theme.panel2;
+        border-width: 1px;
+        border-color: Theme.line;
+        mt := Text { text: AppState.message; color: Theme.text; }
+    }
+}

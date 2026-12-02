@@ -1,0 +1,165 @@
+# Klimpa
+
+A touch-friendly piano companion for a Linux tablet such as a Microsoft Surface.
+Connect a digital piano via MIDI and the tablet becomes a sound
+module with video courses, a jam session with band accompaniment and a loop station.
+
+- **Play**: pick a SoundFont and an instrument (picture tiles), favorites, live display of the
+  played notes on a keyboard and grand staff, chord detection, volume/reverb/chorus,
+  transpose and octave shift. The last sound is restored on start.
+- **Jam Session** (in *Play*): choose a common chord progression (Pop I–V–vi–IV, 50s,
+  12-bar blues, jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk,
+  Disco, Bossa Nova, Reggae, Swing, Blues shuffle) with matching drums, an accompaniment
+  instrument and bass. The current and next chord are shown and light up green when you
+  play the right chord.
+- **Learn**: video courses shown like a streaming service. Progress is saved per lesson
+  (resume where you stopped, reset per lesson or per course). Lessons can be marked as
+  watched by hand, in the list and in the player. While watching you can play along with the
+  last selected sound; the played chord is shown. Speed control (keeps the pitch) and A–B
+  loop. The controls sit below the video, never on top of it.
+- **Loop Station**: record tracks over a loop of 1, 2, 4 or 8 bars (metronome, one bar
+  count-in, optional quantization), each with its own sound; add drum tracks in the jam
+  styles; mute or delete tracks; save loops and export them as WAV.
+- The on-screen keyboard plays several notes at once and you can slide over the keys
+  (multi-touch needs the winit backend, i.e. a desktop session).
+- Runs in a desktop session (GNOME, X11/Wayland) or directly on the console (KMS/DRM) and is
+  fully operable by touch.
+
+Written in Rust with [Slint](https://slint.dev), [FluidSynth](https://www.fluidsynth.org)
+and GStreamer.
+
+## Media folder
+
+```
+<media root>/
+├── soundfonts/
+│   ├── Nice-Steinway-v3.8.sf2
+│   ├── Nice-Steinway-v3.8.jpg        # SoundFont cover (optional)
+│   └── Nice-Steinway-v3.8/           # instrument pictures (optional)
+│       └── 000-000.jpg               # <bank:03>-<program:03>.jpg
+├── videos/
+│   └── <course>/                     # one folder per course
+│       ├── course.json               # lesson order and titles (optional)
+│       ├── cover.jpg                 # course cover (optional)
+│       ├── 01 Chapter/               # chapters may be nested freely
+│       │   ├── 01 Lesson.mp4
+│       │   └── 01 Lesson.jpg         # thumbnail = same name as the video (optional)
+│       └── ...
+├── loops/                            # saved loops (written by the app)
+├── exports/                          # exported WAV files (written by the app)
+└── state.json                        # written by the app
+```
+
+- Without a `course.json` lessons are sorted naturally by path ("Teil 2" before
+  "Teil 10"); sub-folders become chapter headings.
+- Supported lesson files: videos (mp4, mkv, mov, webm, avi, m4v), audio (mp3, ogg, flac,
+  wav, m4a, opus) and images (jpg, png, webp; shown full screen, e.g. sheet music).
+- Missing pictures are replaced by a gradient with a matching icon.
+- `tools/` contains scripts that download instrument pictures, generate thumbnails and
+  write a `course.json` for every course (`tools/make_course_json.py videos/`).
+
+### course.json
+
+```json
+{
+  "title": "Piano Komplettkurs",
+  "lessons": [
+    "01 Big Picture/01 Intro.mp4",
+    { "file": "01 Big Picture/02 Summary.mp4", "title": "Summary" }
+  ]
+}
+```
+
+- `title` (optional) replaces the folder name as course title.
+- `lessons` lists files relative to the course folder in the order they are shown; an entry
+  is a path or an object with `file` and an optional display `title`.
+- Files that are not listed are appended in natural order, so new files never disappear.
+  Listed files that do not exist are skipped with a warning on the console.
+- Progress is stored by file path, so reordering keeps it.
+
+### Jam session and loop station sounds
+
+Accompaniment, drums and the metronome come from a General MIDI SoundFont: the app picks the
+SoundFont that has drum kits (bank 128) and the most instruments, e.g. SGM. Without one the
+jam session shows a hint. Loaded SoundFonts stay in memory only while they are needed.
+
+### Loops and WAV export
+
+Loops are saved as JSON in `loops/` (one file per loop, named after the loop). *WAV* renders
+the loop offline at 48 kHz/16 bit into `exports/<name>.wav`. Two passes are rendered and
+only the second is written, so the file contains the release and reverb tails of the
+previous pass and loops seamlessly.
+
+## Touch gestures
+
+| Where             | Gesture                         | Action                     |
+|-------------------|---------------------------------|----------------------------|
+| everywhere¹       | swipe from left to right        | back to previous screen    |
+| on-screen keyboard | press keys with several fingers | play chords               |
+| on-screen keyboard | slide a finger over the keys   | glissando                  |
+| lists and grids   | drag up/down                    | scroll                     |
+| sliders           | tap or drag                     | set value                  |
+| lesson list       | tap the circle                  | mark as watched / unwatched |
+| video player      | tap the picture                 | show/hide controls         |
+| video player      | double tap left / right half    | jump 10 s back / forward   |
+| video player      | swipe down                      | close player               |
+
+¹ Not in the play view, the jam session and the loop station, where sliding over the
+keyboard must not navigate away.
+
+## Building
+
+Dependencies (Ubuntu / Debian; on a Surface `deploy/surface-setup.sh` installs these plus the
+linux-surface kernel for touch support):
+
+```sh
+sudo apt install build-essential pkg-config libfluidsynth-dev libasound2-dev \
+  libudev-dev libinput-dev libxkbcommon-dev libgbm-dev libdrm-dev libfontconfig-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav fonts-inter
+curl https://sh.rustup.rs -sSf | sh
+```
+
+Arch Linux (development machine):
+
+```sh
+sudo pacman -S fluidsynth alsa-lib gstreamer gst-plugins-base gst-plugins-good gst-libav
+```
+
+Build and run:
+
+```sh
+cargo build --release
+./target/release/klimpa --fullscreen /path/to/media/root    # or set KLIMPA_ROOT
+```
+
+### Desktop app (Surface, GNOME)
+
+`deploy/install-desktop.sh` adds Klimpa to the app grid and the dock (and with
+`--autostart` starts it on login). It expects the repository with a release build in
+`~/klimpa` (override with `KLIMPA_DIR`).
+
+## Configuration
+
+| Environment variable         | Default             | Meaning                                  |
+|------------------------------|---------------------|------------------------------------------|
+| `KLIMPA_ROOT`           | current directory   | media root (also first CLI argument)     |
+| `KLIMPA_FULLSCREEN`     | –                   | `1` = start in full screen (`--fullscreen`) |
+| `KLIMPA_STATE`          | `<root>/state.json` | where progress and settings are saved    |
+| `KLIMPA_AUDIO_DEVICE`   | `default`           | ALSA device for FluidSynth               |
+| `KLIMPA_SAMPLE_RATE`    | `48000`             | sample rate                              |
+| `KLIMPA_PERIOD_SIZE`    | `128`               | ALSA period size (lower = less latency)  |
+| `KLIMPA_PERIODS`        | `4`                 | number of ALSA periods                   |
+| `KLIMPA_SNAPSHOT_DIR`   | –                   | dev aid: saves a PNG of every screen and quits |
+
+FluidSynth and video sound share the ALSA device. Without PulseAudio/PipeWire use an ALSA
+`dmix` device (or `default` if it already mixes) so both can play at the same time.
+
+Note names (C D E F G A B or German C D E F G A H) and the UI language (German/English) can be
+switched in *Setup*.
+
+## Translations
+
+UI texts in `.slint` files are English and wrapped in `@tr()`; the German catalog is
+`lang/de/LC_MESSAGES/klimpa.po` and is bundled at build time. Strings built in Rust use
+`i18n::tr(en, de)`.

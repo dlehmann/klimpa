@@ -1,0 +1,6 @@
+/target
+/videos
+/soundfonts
+state.json
+__pycache__/
+*.pyc

@@ -1,0 +1,134 @@
+//! Persistent application state (`state.json`).
+
+use std::collections::BTreeMap;
+use std::fs;
+use std::path::{Path, PathBuf};
+
+use serde::{Deserialize, Serialize};
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct SoundRef {
+    pub soundfont: String,
+    pub bank: u16,
+    pub program: u16,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct LessonProgress {
+    pub position_s: f64,
+    pub duration_s: f64,
+    pub done: bool,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Mixer {
+    pub volume: f32,
+    pub reverb: f32,
+    pub chorus: f32,
+    pub transpose: i32,
+    pub octave: i32,
+}
+
+impl Default for Mixer {
+    fn default() -> Self {
+        Mixer { volume: 70.0, reverb: 30.0, chorus: 0.0, transpose: 0, octave: 0 }
+    }
+}
+
+/// Last used jam session settings.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct JamSettings {
+    pub progression: usize,
+    pub key: u8,
+    pub style: usize,
+    pub accomp: usize,
+    pub bass: bool,
+    pub drums: bool,
+    pub bpm: u32,
+}
+
+impl Default for JamSettings {
+    fn default() -> Self {
+        JamSettings { progression: 0, key: 0, style: 0, accomp: 0, bass: true, drums: true, bpm: 100 }
+    }
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct State {
+    pub last_sound: Option<SoundRef>,
+    pub favorites: Vec<SoundRef>,
+    pub progress: BTreeMap<String, LessonProgress>,
+    pub last_lesson: Option<String>,
+    pub mixer: Mixer,
+    /// Use German note names (H instead of B).
+    pub german_note_names: bool,
+    /// UI language, e.g. "de" or "en".
+    pub language: String,
+    pub jam: JamSettings,
+    pub loop_metronome: bool,
+}
+
+impl Default for State {
+    fn default() -> Self {
+        State {
+            last_sound: None,
+            favorites: Vec::new(),
+            progress: BTreeMap::new(),
+            last_lesson: None,
+            mixer: Mixer::default(),
+            german_note_names: true,
+            language: "de".into(),
+            jam: JamSettings::default(),
+            loop_metronome: true,
+        }
+    }
+}
+
+pub struct Store {
+    path: PathBuf,
+    pub state: State,
+}
+
+impl Store {
+    pub fn load(path: &Path) -> Store {
+        let state = fs::read_to_string(path)
+            .ok()
+            .and_then(|s| match serde_json::from_str(&s) {
+                Ok(state) => Some(state),
+                Err(e) => {
+                    eprintln!("ignoring broken {}: {e}", path.display());
+                    None
+                }
+            })
+            .unwrap_or_default();
+        Store { path: path.to_path_buf(), state }
+    }
+
+    /// Writes atomically (temp file + rename) so a power cut never corrupts the file.
+    pub fn save(&self) {
+        let tmp = self.path.with_extension("json.tmp");
+        let result = serde_json::to_string_pretty(&self.state)
+            .map_err(std::io::Error::other)
+            .and_then(|json| fs::write(&tmp, json))
+            .and_then(|_| fs::rename(&tmp, &self.path));
+        if let Err(e) = result {
+            eprintln!("could not save {}: {e}", self.path.display());
+        }
+    }
+
+    pub fn is_favorite(&self, sound: &SoundRef) -> bool {
+        self.state.favorites.contains(sound)
+    }
+
+    pub fn toggle_favorite(&mut self, sound: SoundRef) {
+        if let Some(i) = self.state.favorites.iter().position(|f| *f == sound) {
+            self.state.favorites.remove(i);
+        } else {
+            self.state.favorites.push(sound);
+        }
+        self.save();
+    }
+}
