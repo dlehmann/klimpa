@@ -182,6 +182,33 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 The file must be valid JSON in UTF-8. If it cannot be read, Klimpa ignores it, prints
 `ignoring broken …/course.json` on the console and falls back to the natural order.
 
+### Pictures
+
+All pictures are optional; without one Klimpa draws a colored gradient with a matching
+icon. Supported formats are JPEG, PNG and WebP (`.jpg`, `.jpeg`, `.png`, `.webp`, the
+extension may be upper case). Pictures are cropped to fill their tile, so keep the
+important part in the middle. If several formats exist for the same name, the first one in
+the order jpg, jpeg, png, webp is used.
+
+| Picture            | File                                                       | Shown as                         | Suggested size |
+|--------------------|------------------------------------------------------------|----------------------------------|----------------|
+| Course cover       | `videos/<course>/cover.jpg`                                | course tile and course page      | 1280 × 720     |
+| Lesson thumbnail   | next to the lesson, same name: `01 Welcome.mp4` → `01 Welcome.jpg` | lesson list                 | 480 × 270      |
+| SoundFont cover    | next to the SoundFont, same name: `Grand-Piano.sf2` → `Grand-Piano.jpg` | SoundFont tile         | 480 × 320      |
+| Instrument picture | `soundfonts/<SoundFont name>/<bank>-<program>.jpg`, both three digits, e.g. `Grand-Piano/000-004.jpg` for bank 0, program 4 | instrument tile | 480 × 320 |
+
+- A picture with the same name as a video or audio file is its thumbnail; every other
+  picture inside a course folder (except `cover.*` in the course folder itself) is a
+  lesson of its own and is shown full screen, e.g. sheet music.
+- Bank and program of every preset are listed by `python3 tools/sf2_presets.py
+  soundfonts/<file>.sf2`.
+- The helper scripts create these files automatically:
+  `tools/make_thumbnails.py videos/` writes lesson thumbnails and course covers from the
+  videos (needs `ffmpeg`), `tools/fetch_instrument_images.py soundfonts/` writes SoundFont
+  covers and instrument pictures from Wikimedia Commons. Both keep existing pictures, so
+  your own pictures are never overwritten (see `tools/README.md`).
+- Tap *Rescan media* in *Setup* after adding pictures.
+
 ### Jam session and loop station sounds
 
 Accompaniment, drums and the metronome come from a General MIDI SoundFont: the app picks the
