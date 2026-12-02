@@ -90,8 +90,10 @@ impl App {
         match self.seq_mode {
             SeqMode::Jam => self.update_jam_position(),
             SeqMode::Loop => self.loop_tick(),
+            SeqMode::Metronome => self.metro_tick(),
             SeqMode::Idle => {}
         }
+        self.rec_tick();
     }
 
     pub(super) fn loop_opened(&mut self) {
@@ -359,6 +361,8 @@ impl App {
         if self.seq_mode == SeqMode::Jam {
             self.jam_stop();
         }
+        self.metro_stop();
+        self.rec_stop_playback();
         let fonts = self.loop_fonts();
         self.load_fonts_then(fonts, move |app| {
             app.loop_select_sounds();

@@ -21,13 +21,17 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 
 - **Play**: pick a SoundFont and an instrument (picture tiles), favorites, live display of the
   played notes on a keyboard and grand staff, chord detection, volume/reverb/chorus,
-  transpose and octave shift. The last sound is restored on start.
+  transpose and octave shift. The last sound is restored on start. A metronome (30–240 BPM,
+  2/4, 3/4, 4/4 or 6/8, own volume) can be switched on, and everything you play can be
+  recorded, played back and exported as MIDI or WAV (to `exports/`); with the metronome on
+  the recording starts at the bar line, so the MIDI file lines up with its bars.
 - **Jam Session**: choose a common chord progression (Pop I–V–vi–IV, 50s, 12-bar blues,
   jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk, Disco, Bossa
   Nova, Reggae, Swing, Blues shuffle) with matching drums, an accompaniment instrument and
   bass, each with its own volume. The current and next chord are shown and
   light up green when you play the right chord; the on-screen keyboard marks the chord
-  tones.
+  tones. Recording captures your playing together with the accompaniment (starting it if
+  needed) and exports it as MIDI (one track per part) or WAV.
 - **Learn**: video courses shown like a streaming service, with an optional description per
   course. Progress is saved per lesson (resume where you stopped, reset per lesson or per
   course). Lessons can be marked as watched by hand, in the list and in the player. While

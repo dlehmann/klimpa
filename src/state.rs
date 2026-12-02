@@ -59,6 +59,23 @@ impl Default for JamSettings {
     }
 }
 
+/// Metronome of the play page.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct MetronomeSettings {
+    pub bpm: u32,
+    /// Beats per bar; 6 means 6/8 (eighth-note beats).
+    pub beats: u32,
+    /// Click volume 0-100.
+    pub volume: f32,
+}
+
+impl Default for MetronomeSettings {
+    fn default() -> Self {
+        MetronomeSettings { bpm: 90, beats: 4, volume: 70.0 }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
@@ -73,6 +90,7 @@ pub struct State {
     pub language: String,
     pub jam: JamSettings,
     pub loop_metronome: bool,
+    pub metronome: MetronomeSettings,
     /// Practice statistics per day.
     pub practice: crate::stats::Practice,
     pub trainer: TrainerSettings,
@@ -110,6 +128,7 @@ impl Default for State {
             language: "de".into(),
             jam: JamSettings::default(),
             loop_metronome: true,
+            metronome: MetronomeSettings::default(),
             practice: Default::default(),
             trainer: TrainerSettings::default(),
         }

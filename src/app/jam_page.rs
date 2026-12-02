@@ -12,6 +12,9 @@ use crate::{AppState, JamChord, Tile};
 const JAM_CHANNELS: [u8; 3] = [CHORD_CH, BASS_CH, DRUM_CH];
 const CC_VOLUME: u8 = 7;
 
+/// Channel, bank, program and instrument name of one accompaniment part.
+pub type JamPart = (u8, u16, u16, String);
+
 #[derive(Default)]
 pub struct JamSession {
     /// Chord detected from what is played (to light up a match).
@@ -157,8 +160,9 @@ impl App {
                 j.bpm = bpm;
             }
         });
-        if let Some(seq) = &self.seq {
+        if let Some(seq) = self.seq.as_ref().filter(|_| self.seq_mode == SeqMode::Jam) {
             seq.set_bpm(self.store.state.jam.bpm as f64);
+            self.rec_tempo(self.store.state.jam.bpm as f64);
         }
     }
 
@@ -170,14 +174,20 @@ impl App {
         self.with_state(|s| s.set_jam_volumes(model(volumes)));
         if self.seq_mode == SeqMode::Jam {
             self.jam_apply_volumes();
+            self.rec_jam_state();
         }
+    }
+
+    /// Channel and CC 7 value of chords, bass and drums.
+    pub(super) fn jam_volume_ccs(&self) -> Vec<(u8, u8)> {
+        JAM_CHANNELS.into_iter().zip(self.store.state.jam.volumes).map(|(ch, v)| (ch, crate::looper::volume_cc(v))).collect()
     }
 
     /// Sets the channel volumes (CC 7) of chords, bass and drums.
     fn jam_apply_volumes(&self) {
         let Some(synth) = &self.synth else { return };
-        for (ch, v) in JAM_CHANNELS.into_iter().zip(self.store.state.jam.volumes) {
-            synth.cc_ch(ch, CC_VOLUME, (v.clamp(0.0, 100.0) * 1.27).round() as u8);
+        for (ch, v) in self.jam_volume_ccs() {
+            synth.cc_ch(ch, CC_VOLUME, v);
         }
     }
 
@@ -187,6 +197,7 @@ impl App {
         self.dirty = true;
         if let Some(seq) = self.seq.as_ref().filter(|_| self.seq_mode == SeqMode::Jam) {
             seq.set_bpm(bpm as f64);
+            self.rec_tempo(bpm as f64);
         }
         self.with_state(|s| s.set_jam_bpm(bpm as i32));
     }
@@ -196,6 +207,11 @@ impl App {
             self.jam_stop();
             return;
         }
+        self.jam_start_then(|_| {});
+    }
+
+    /// Starts the accompaniment, then runs `then`.
+    pub(super) fn jam_start_then(&mut self, then: impl FnOnce(&mut App) + 'static) {
         let Some(b) = self.backing_font() else {
             self.jam_opened();
             return;
@@ -204,33 +220,56 @@ impl App {
             self.show_message(tr("Audio output could not be opened", "Audioausgabe konnte nicht geöffnet werden"));
             return;
         }
-        if self.seq_mode == SeqMode::Loop {
-            self.loop_stop();
+        match self.seq_mode {
+            SeqMode::Loop => self.loop_stop(),
+            SeqMode::Metronome => self.metro_stop(),
+            _ => {}
         }
+        self.rec_stop_playback();
         let path = self.lib.soundfonts[b].path.clone();
-        self.load_fonts_then(vec![path], |app| app.jam_apply(true));
+        self.load_fonts_then(vec![path], move |app| {
+            app.jam_apply(true);
+            then(app);
+        });
+    }
+
+    /// SoundFont and (channel, bank, program, name) of chords, bass and drums.
+    pub(super) fn jam_selections(&self) -> Option<(std::path::PathBuf, Vec<JamPart>)> {
+        let sf = &self.lib.soundfonts[self.backing_font()?];
+        let o = self.jam_options();
+        let find = |bank: u16, program: u16| sf.instruments.iter().find(|i| i.bank == bank && i.program == program);
+        let style = &STYLES[o.style];
+        let pick = |bank: u16, program: u16, fallback: String| match find(bank, program) {
+            Some(i) => (program, i.name.clone()),
+            None => (0, find(bank, 0).map_or(fallback, |i| i.name.clone())),
+        };
+        let parts = [
+            (CHORD_CH, 0, ACCOMP[o.accomp].2, tr("Accompaniment", "Begleitung")),
+            (BASS_CH, 0, jam::bass_program(style), tr("Bass", "Bass")),
+            (DRUM_CH, 128, style.kit, tr("Drums", "Schlagzeug")),
+        ];
+        let selections = parts
+            .into_iter()
+            .map(|(ch, bank, program, fallback)| {
+                let (program, name) = pick(bank, program, fallback);
+                (ch, bank, program, name)
+            })
+            .collect();
+        Some((sf.path.clone(), selections))
     }
 
     /// Selects the instruments and (re)builds the pattern; `start` starts playback.
     fn jam_apply(&mut self, start: bool) {
-        let (Some(b), Some(synth), Some(seq)) = (self.backing_font(), self.synth.clone(), self.seq.as_ref()) else {
+        let (Some((path, selections)), Some(synth)) = (self.jam_selections(), self.synth.clone()) else {
             return;
         };
-        let o = self.jam_options();
-        let sf = &self.lib.soundfonts[b];
-        let has = |bank: u16, program: u16| sf.instruments.iter().any(|i| i.bank == bank && i.program == program);
-        let style = &STYLES[o.style];
-        let pick = |bank: u16, program: u16| if has(bank, program) { program } else { 0 };
-        let selections = [
-            (CHORD_CH, 0, pick(0, ACCOMP[o.accomp].2)),
-            (BASS_CH, 0, pick(0, jam::bass_program(style))),
-            (DRUM_CH, 128, pick(128, style.kit)),
-        ];
-        for (ch, bank, program) in selections {
-            if let Err(e) = synth.select_on(ch, &sf.path, bank, program) {
+        for (ch, bank, program, _) in selections {
+            if let Err(e) = synth.select_on(ch, &path, bank, program) {
                 eprintln!("jam: channel {ch}: {e:#}");
             }
         }
+        let Some(seq) = self.seq.as_ref() else { return };
+        let o = self.jam_options();
         seq.set_muted(0);
         self.jam_apply_volumes();
         let pattern = jam::build(&o);
@@ -244,6 +283,7 @@ impl App {
         } else {
             seq.set_pattern(pattern, SwapAt::NextBar, &[]);
         }
+        self.rec_jam_state();
         self.with_state(|s| s.set_jam_running(true));
     }
 

@@ -451,3 +451,12 @@ msgstr "ohne Tipp"
 
 msgid "You can play every chord of this progression now."
 msgstr "Jeden Akkord dieser Folge kannst du jetzt spielen."
+
+msgid "● RECORDING"
+msgstr "● AUFNAHME LÄUFT"
+
+msgid "RECORD"
+msgstr "AUFNAHME"
+
+msgid "Press and play"
+msgstr "Drücken und losspielen"

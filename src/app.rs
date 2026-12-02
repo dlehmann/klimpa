@@ -3,6 +3,8 @@
 mod jam_page;
 mod keyboard;
 mod loop_page;
+mod metronome;
+mod recording;
 mod stats_page;
 mod trainer_page;
 
@@ -48,6 +50,7 @@ enum Confirm {
     DeleteLoop(PathBuf),
     ResetStats,
     DiscardLoop(loop_page::LoopAction),
+    DiscardTake,
     PowerOff,
 }
 
@@ -57,6 +60,8 @@ enum SeqMode {
     Idle,
     Jam,
     Loop,
+    /// Metronome of the play page.
+    Metronome,
 }
 
 struct PlayingLesson {
@@ -97,6 +102,7 @@ struct App {
     looper: loop_page::LoopSession,
     stats: stats_page::StatsSession,
     trainer: trainer_page::TrainerSession,
+    rec: recording::RecSession,
     /// Runs after SoundFonts finished loading in the background.
     after_load: Option<Box<dyn FnOnce(&mut App)>>,
 }
@@ -158,6 +164,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         looper: loop_page::LoopSession::default(),
         stats: stats_page::StatsSession::new(0),
         trainer: trainer_page::TrainerSession::default(),
+        rec: recording::RecSession::default(),
         after_load: None,
     };
 
@@ -185,6 +192,8 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
 
     app.apply_mixer();
     app.refresh_all();
+    app.metro_refresh();
+    app.rec_refresh();
     app.restore_sound();
     if let Some(midi) = app.midi.as_mut() {
         midi.poll();
@@ -286,6 +295,7 @@ pub fn shutdown() {
         app.save_playing_progress();
         app.flush_stats();
         app.playing = None;
+        app.rec_shutdown();
         app.seq = None;
         app.store.save();
     });
@@ -356,6 +366,8 @@ fn connect_callbacks(ui: &AppWindow) {
     jam_page::connect(&s);
     trainer_page::connect(&s);
     loop_page::connect(&s);
+    recording::connect(&s);
+    metronome::connect(&s);
     on!(s, on_set_german_notes, |g| |app: &mut App| app.set_german_notes(g));
     on!(s, on_set_language, |l| |app: &mut App| app.set_language(&l));
     on!(s, on_rescan, | | |app: &mut App| app.rescan());
@@ -479,8 +491,12 @@ impl App {
         } else if page != Page::Jam && page != Page::Looper {
             self.sound_return = None;
         }
-        // Accompaniment and loops keep playing while a sound is chosen for them.
+        self.rec_page_left(page);
+        // Accompaniment, loops and the metronome keep playing while a sound is chosen.
         if !choosing_sound {
+            if self.seq_mode == SeqMode::Metronome && page != Page::Play {
+                self.metro_stop();
+            }
             if self.seq_mode == SeqMode::Jam && page != Page::Jam {
                 self.jam_stop();
             }
@@ -531,7 +547,7 @@ impl App {
         let page = self.current_page();
         let in_jam = page == Page::Jam || self.seq_mode == SeqMode::Jam || self.sound_return == Some(Page::Jam);
         let in_loop = page == Page::Looper || page == Page::Loops || self.seq_mode == SeqMode::Loop || self.sound_return == Some(Page::Looper);
-        if in_jam || in_loop {
+        if in_jam || in_loop || self.seq_mode == SeqMode::Metronome {
             if let Some(b) = self.backing_font() {
                 add(&self.lib.soundfonts[b].file_name.clone());
             }
@@ -814,6 +830,7 @@ impl App {
                     app.show_message(format!("{e:#}"));
                 }
             }
+            app.rec_live_program();
             app.release_unused_fonts();
         });
     }
@@ -1211,6 +1228,11 @@ impl App {
                 ),
                 tr("Discard", "Verwerfen"),
             ),
+            Confirm::DiscardTake => (
+                tr("Discard recording?", "Aufnahme verwerfen?"),
+                tr("Export it first if you want to keep it.", "Vorher exportieren, wenn du sie behalten möchtest."),
+                tr("Discard", "Verwerfen"),
+            ),
             Confirm::PowerOff => (
                 tr("Shut down?", "Herunterfahren?"),
                 tr("Klimpa saves everything and switches the device off.", "Klimpa speichert alles und schaltet das Gerät aus."),
@@ -1247,6 +1269,7 @@ impl App {
             Some(Confirm::ResetCourse) => self.reset_progress(None),
             Some(Confirm::ResetStats) => self.reset_stats(),
             Some(Confirm::DiscardLoop(action)) => self.loop_run(action),
+            Some(Confirm::DiscardTake) => self.rec_discard(),
             Some(Confirm::PowerOff) => self.power_off(),
             None => {}
         }

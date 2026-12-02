@@ -1,6 +1,7 @@
 //! Pattern sequencer: plays a looped note pattern on the live synth from a timing thread.
 //! Used by the jam session (accompaniment) and the loop station (recorded tracks).
 
+use std::sync::mpsc::Sender;
 use std::sync::{Arc, Condvar, Mutex};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
@@ -93,6 +94,8 @@ struct Transport {
     processed: f64,
     sounding: Vec<(u8, u8)>,
     muted: u16,
+    /// Receives every played event with its exact time (recording).
+    tap: Option<Sender<(Instant, Ev)>>,
 }
 
 impl Transport {
@@ -103,6 +106,22 @@ impl Transport {
             -(self.anchor - at).as_secs_f64()
         };
         self.anchor_tick + secs * self.bpm / 60.0 * PPQ as f64
+    }
+
+    /// The point in time of an absolute tick.
+    fn instant_at(&self, tick: f64) -> Instant {
+        let secs = (tick - self.anchor_tick) * 60.0 / (self.bpm * PPQ as f64);
+        if secs >= 0.0 {
+            self.anchor + Duration::from_secs_f64(secs)
+        } else {
+            self.anchor.checked_sub(Duration::from_secs_f64(-secs)).unwrap_or(self.anchor)
+        }
+    }
+
+    fn send_tap(&self, at: Instant, e: Ev) {
+        if let Some(tx) = &self.tap {
+            let _ = tx.send((at, e));
+        }
     }
 
     fn local(&self, abs: f64) -> f64 {
@@ -142,6 +161,7 @@ impl Sequencer {
                 processed: 0.0,
                 sounding: Vec::new(),
                 muted: 0,
+                tap: None,
             }),
             cv: Condvar::new(),
             synth,
@@ -194,6 +214,27 @@ impl Sequencer {
         self.lock().metronome = on;
     }
 
+    /// Beats per bar of the metronome accent and of `SwapAt::NextBar` (default 4).
+    pub fn set_beats_per_bar(&self, beats: u32) {
+        self.lock().beats_per_bar = beats.clamp(1, 16);
+    }
+
+    /// Sends every event played from now on to `tap` (None stops it).
+    pub fn set_tap(&self, tap: Option<Sender<(Instant, Ev)>>) {
+        self.lock().tap = tap;
+    }
+
+    /// Time of the last bar line (counted from the start of playback) if running.
+    pub fn last_bar_line(&self) -> Option<Instant> {
+        let t = self.lock();
+        if !t.running {
+            return None;
+        }
+        let abs = t.now_tick(Instant::now());
+        let bar = t.bar_ticks();
+        Some(t.instant_at((abs / bar).floor().max(0.0) * bar))
+    }
+
     /// Mutes channels (bit n = channel n); muted channels get no new note-ons.
     pub fn set_muted(&self, mask: u16) {
         let mut t = self.lock();
@@ -244,6 +285,7 @@ impl Sequencer {
                         if e.kind == Kind::On && (e.tick as f64) < local && !off_passed && t.muted & (1 << e.ch) == 0 {
                             synth.note_on_ch(e.ch, e.key, e.val);
                             t.sounding.push((e.ch, e.key));
+                            t.send_tap(Instant::now(), *e);
                         }
                     }
                 }
@@ -290,8 +332,10 @@ impl Drop for Sequencer {
 }
 
 fn silence_notes(synth: &Synth, t: &mut Transport) {
-    for (ch, key) in t.sounding.drain(..) {
+    let now = Instant::now();
+    for (ch, key) in std::mem::take(&mut t.sounding) {
         synth.note_off_ch(ch, key);
+        t.send_tap(now, Ev::off(0, ch, key));
     }
 }
 
@@ -344,11 +388,13 @@ fn process(shared: &Shared, t: &mut Transport, mut a: f64, b: f64) {
         let local_b = local_a + (seg_end - a);
         let pattern = t.pattern.clone();
         let start = pattern.events.partition_point(|e| (e.tick as f64) < local_a - EPS);
+        let cycle_start = a - local_a;
         for e in &pattern.events[start..] {
             if e.tick as f64 >= local_b - EPS {
                 break;
             }
-            emit(shared, t, e);
+            let at = t.tap.is_some().then(|| t.instant_at(cycle_start + e.tick as f64));
+            emit(shared, t, e, at);
         }
         clicks(shared, t, a, seg_end, false);
         a = seg_end;
@@ -363,9 +409,10 @@ fn process(shared: &Shared, t: &mut Transport, mut a: f64, b: f64) {
     }
 }
 
-fn emit(shared: &Shared, t: &mut Transport, e: &Ev) {
+/// Plays one event; `at` is its exact time, given while recording.
+fn emit(shared: &Shared, t: &mut Transport, e: &Ev, at: Option<Instant>) {
     let synth = &shared.synth;
-    match e.kind {
+    let played = match e.kind {
         Kind::On => {
             if t.muted & (1 << e.ch) != 0 {
                 return;
@@ -376,17 +423,28 @@ fn emit(shared: &Shared, t: &mut Transport, e: &Ev) {
                 t.sounding.push((e.ch, e.key));
             }
             synth.note_on_ch(e.ch, e.key, e.val);
+            true
         }
         Kind::Off => {
             if let Some(i) = t.sounding.iter().position(|&s| s == (e.ch, e.key)) {
                 t.sounding.swap_remove(i);
                 synth.note_off_ch(e.ch, e.key);
+                true
+            } else {
+                false
             }
         }
         Kind::Cc => {
-            if t.muted & (1 << e.ch) == 0 || e.val == 0 {
+            let apply = t.muted & (1 << e.ch) == 0 || e.val == 0;
+            if apply {
                 synth.cc_ch(e.ch, e.key, e.val);
             }
+            apply
+        }
+    };
+    if played {
+        if let Some(at) = at {
+            t.send_tap(at, *e);
         }
     }
 }

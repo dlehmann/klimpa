@@ -5,6 +5,7 @@ mod jam;
 mod library;
 mod looper;
 mod midi;
+mod recorder;
 mod seq;
 mod sf2;
 mod stats;

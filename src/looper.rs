@@ -329,7 +329,7 @@ pub fn export_wav(lp: &Loop, tracks: &[RenderTrack], mix: &RenderMix, out: &Path
     write_wav(out, RATE, &pcm[pass_frames * 2..total * 2])
 }
 
-fn write_wav(path: &Path, rate: u32, samples: &[i16]) -> Result<()> {
+pub(crate) fn write_wav(path: &Path, rate: u32, samples: &[i16]) -> Result<()> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir)?;
     }
