@@ -19,6 +19,7 @@ import sys
 import tempfile
 from pathlib import Path
 
+IMAGE_EXTS = ("jpg", "jpeg", "png", "webp")
 VIDEO_EXTS = {".mp4", ".mkv", ".mov", ".webm", ".avi", ".m4v"}
 THUMB_SIZE = (480, 270)
 COVER_SIZE = (1280, 720)
@@ -86,6 +87,12 @@ def grab_frame(video, target, size):
         os.rmdir(tmpdir)
 
 
+def has_image(directory, stem):
+    """True if a picture `<stem>.<jpg|jpeg|png|webp>` (any case) exists, like the app checks."""
+    return any((directory / f"{stem}.{e}").is_file()
+               for ext in IMAGE_EXTS for e in (ext, ext.upper()))
+
+
 def main():
     args = [a for a in sys.argv[1:] if not a.startswith("--")]
     force = "--force" in sys.argv
@@ -98,7 +105,7 @@ def main():
     made = skipped = failed = 0
     for v in videos:
         target = v.with_suffix(".jpg")
-        if target.exists() and not force:
+        if has_image(v.parent, v.stem) and not force:
             skipped += 1
             continue
         if grab_frame(v, target, THUMB_SIZE):
@@ -111,7 +118,7 @@ def main():
     covers = 0
     for course in sorted(p for p in root.iterdir() if p.is_dir()):
         cover = course / "cover.jpg"
-        if cover.exists() and not force:
+        if has_image(course, "cover") and not force:
             continue
         course_videos = [v for v in videos if course in v.parents]
         if not course_videos:

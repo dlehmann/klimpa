@@ -1,6 +1,6 @@
 # Media helper scripts
 
-Run from the project root. All scripts skip images that already exist, so re-running
+Run from the project root. All scripts skip pictures that already exist (jpg, jpeg, png or webp), so re-running
 them after adding media only processes the new files.
 
 | Script | What it does |

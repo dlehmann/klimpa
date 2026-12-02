@@ -9,7 +9,8 @@ and soundfonts/IMAGE_CREDITS.md with source, author and license of every photo.
 Each preset is mapped to an instrument "key" (see preset_key()); each key is
 resolved to one Commons file (pinned title in IMAGES, or the best hit of a
 Commons search) and downloaded only once into soundfonts/.image-cache/.
-Existing preset images are kept unless --force is given, so re-runs are fast.
+Existing pictures (jpg, jpeg, png or webp) are kept unless --force is given, so your own
+pictures are never overwritten and re-runs are fast.
 
 Usage: tools/fetch_instrument_images.py [SOUNDFONT_DIR] [--force] [--refetch KEY ...]
 Requires Pillow.
@@ -390,6 +391,12 @@ def to_jpeg(data, target):
         im.save(target, "JPEG", quality=85, optimize=True, progressive=True)
 
 
+def has_image(directory, stem):
+    """True if a picture `<stem>.<jpg|jpeg|png|webp>` (any case) exists, like the app checks."""
+    return any((directory / f"{stem}.{e}").is_file()
+               for ext in ("jpg", "jpeg", "png", "webp") for e in (ext, ext.upper()))
+
+
 def fetch_key(key, cache, sources):
     target = cache / f"{key}.jpg"
     if target.exists() and key in sources:
@@ -445,7 +452,7 @@ def main():
         jobs.append((root / f"{sf.stem}.jpg", cover_key, f"{sf.stem}: cover"))
         for target, key, label in jobs:
             used.setdefault(key, []).append(label)
-            if target.exists() and not force:
+            if has_image(target.parent, target.stem) and not force:
                 continue
             try:
                 img = fetch_key(key, cache, sources)
