@@ -1,27 +1,32 @@
 # Klimpa
 
-A touch-friendly piano companion for a Linux tablet such as a Microsoft Surface.
-Connect a digital piano via MIDI and the tablet becomes a sound
-module with video courses, a jam session with band accompaniment and a loop station.
+Klimpa turns a Linux tablet next to your digital piano into a practice companion. Connect
+the piano via USB-MIDI and Klimpa plays it with any SoundFont instrument, shows the notes
+and chords you play, accompanies you with a band, records loops and plays your video piano
+courses while it keeps track of your progress and practice time. It is made for touch
+screens and runs as a full-screen app, for example on a Microsoft Surface standing on the
+music rest.
 
 Klimpa ships without media: bring your own SoundFonts and video courses (see
 [Media folder](#media-folder)) and respect their licenses.
+
+## Features
 
 - **Play**: pick a SoundFont and an instrument (picture tiles), favorites, live display of the
   played notes on a keyboard and grand staff, chord detection, volume/reverb/chorus,
   transpose and octave shift. The last sound is restored on start.
 - **Jam Session**: choose a common chord progression (Pop I–V–vi–IV, 50s, 12-bar blues,
-  jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk,
-  Disco, Bossa Nova, Reggae, Swing, Blues shuffle) with matching drums, an accompaniment
-  instrument and bass, each with its own volume. The current and next chord are shown and
+  jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk, Disco, Bossa
+  Nova, Reggae, Swing, Blues shuffle) with matching drums, an accompaniment instrument and
+  bass, each with its own volume. The current and next chord are shown and
   light up green when you play the right chord; the on-screen keyboard marks the chord
   tones.
 - **Learn**: video courses shown like a streaming service, with an optional description per
   course. Progress is saved per lesson (resume where you stopped, reset per lesson or per
-  course). Lessons can be marked as
-  watched by hand, in the list and in the player. While watching you can play along with the
-  last selected sound; the played chord is shown. Speed control (keeps the pitch) and A–B
-  loop. The controls sit below the video, never on top of it.
+  course). Lessons can be marked as watched by hand, in the list and in the player. While
+  watching you can play along with the last selected sound; the played chord is shown.
+  Speed control (keeps the pitch) and A–B loop. The controls sit below the video, never on
+  top of it.
 - **Loop Station**: record up to 12 tracks over a loop of 1, 2, 4 or 8 bars (metronome, one
   bar count-in, optional quantization), each with its own sound and volume, shown as tiles
   with a note preview; add drum tracks in the jam styles; mute or delete tracks. Saved loops
@@ -37,6 +42,75 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 
 Written in Rust with [Slint](https://slint.dev), [FluidSynth](https://www.fluidsynth.org)
 and GStreamer.
+
+## Getting started
+
+### Requirements
+
+- Linux with a desktop session (GNOME on Wayland or X11) or a KMS/DRM console
+- Rust 1.95 or newer (required by Slint 1.19), installed with [rustup](https://rustup.rs)
+- FluidSynth 2, ALSA and GStreamer 1.x with the base, good and libav plugins
+- a digital piano or keyboard with USB-MIDI (optional: the on-screen keyboard works
+  without one)
+- at least one SoundFont (`.sf2`/`.sf3`); a General MIDI SoundFont with drum kits is
+  needed for the jam session and the drums of the loop station
+
+### Install the dependencies
+
+Ubuntu / Debian (on a Surface `deploy/surface-setup.sh` installs these plus the
+linux-surface kernel for touch support, see [Reference setup](#reference-setup-surface-pro-7-with-ubuntu)):
+
+```sh
+sudo apt install git build-essential pkg-config libfluidsynth-dev libasound2-dev \
+  libudev-dev libinput-dev libxkbcommon-dev libgbm-dev libdrm-dev libfontconfig-dev \
+  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
+  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav fonts-inter
+curl https://sh.rustup.rs -sSf | sh
+```
+
+Arch Linux:
+
+```sh
+sudo pacman -S git base-devel rustup fluidsynth alsa-lib gstreamer gst-plugins-base \
+  gst-plugins-good gst-libav
+rustup default stable
+```
+
+### Get the source and build
+
+```sh
+git clone <repository url> klimpa
+cd klimpa
+cargo build --release
+cargo test
+```
+
+The release binary is `target/release/klimpa`.
+
+### Prepare a media folder
+
+Klimpa reads everything from one media folder. The repository folder itself works fine
+(media and app data are ignored by git):
+
+```sh
+mkdir -p soundfonts videos
+cp /path/to/*.sf2 soundfonts/
+```
+
+Put each course into its own folder below `videos/` (see [Media folder](#media-folder)).
+Optional helpers in `tools/` download instrument pictures, create video thumbnails and
+write a `course.json` per course.
+
+### Run
+
+```sh
+./target/release/klimpa .                   # window
+./target/release/klimpa --fullscreen .      # full screen
+```
+
+The media folder can also be set with `KLIMPA_ROOT`; see [Configuration](#configuration)
+for audio settings. To install Klimpa as an app with a launcher and autostart, see
+[Installation](#installation).
 
 ## Media folder
 
@@ -119,31 +193,7 @@ previous pass and loops seamlessly.
 ¹ Not in the play view, the jam session and the loop station, where sliding over the
 keyboard must not navigate away.
 
-## Building
-
-Dependencies (Ubuntu / Debian; on a Surface `deploy/surface-setup.sh` installs these plus the
-linux-surface kernel for touch support):
-
-```sh
-sudo apt install build-essential pkg-config libfluidsynth-dev libasound2-dev \
-  libudev-dev libinput-dev libxkbcommon-dev libgbm-dev libdrm-dev libfontconfig-dev \
-  libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-  gstreamer1.0-plugins-base gstreamer1.0-plugins-good gstreamer1.0-libav fonts-inter
-curl https://sh.rustup.rs -sSf | sh
-```
-
-Arch Linux (development machine):
-
-```sh
-sudo pacman -S fluidsynth alsa-lib gstreamer gst-plugins-base gst-plugins-good gst-libav
-```
-
-Build and run:
-
-```sh
-cargo build --release
-./target/release/klimpa --fullscreen /path/to/media/root    # or set KLIMPA_ROOT
-```
+## Installation
 
 ### Desktop app (GNOME)
 
