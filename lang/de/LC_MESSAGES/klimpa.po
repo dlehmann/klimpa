@@ -235,3 +235,48 @@ msgstr "als Nächstes:"
 
 msgid "✓ YOU PLAY IT"
 msgstr "✓ GETROFFEN"
+
+msgid "Statistics"
+msgstr "Statistik"
+
+msgid "TODAY"
+msgstr "HEUTE"
+
+msgid "LAST 7 DAYS"
+msgstr "LETZTE 7 TAGE"
+
+msgid "STREAK"
+msgstr "SERIE"
+
+msgid "TOTAL"
+msgstr "GESAMT"
+
+msgid "PRACTICE TIME · LAST 14 DAYS"
+msgstr "ÜBUNGSZEIT · LETZTE 14 TAGE"
+
+msgid "Playing"
+msgstr "Spielen"
+
+msgid "Watching lessons"
+msgstr "Lektionen schauen"
+
+msgid "PLAYED IN TOTAL"
+msgstr "INSGESAMT GESPIELT"
+
+msgid "LESSONS WATCHED"
+msgstr "LEKTIONEN GESCHAUT"
+
+msgid "LESSONS COMPLETED"
+msgstr "LEKTIONEN ABGESCHLOSSEN"
+
+msgid "time with notes being played"
+msgstr "Zeit, in der du Töne gespielt hast"
+
+msgid "time with a lesson video running"
+msgstr "Zeit, in der ein Lektionsvideo lief"
+
+msgid "in all courses"
+msgstr "in allen Kursen"
+
+msgid "Reset statistics"
+msgstr "Statistik zurücksetzen"

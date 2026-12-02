@@ -7,6 +7,7 @@ mod looper;
 mod midi;
 mod seq;
 mod sf2;
+mod stats;
 mod state;
 mod synth;
 mod video;

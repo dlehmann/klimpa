@@ -3,6 +3,7 @@
 mod jam_page;
 mod keyboard;
 mod loop_page;
+mod stats_page;
 
 use std::cell::RefCell;
 use std::path::PathBuf;
@@ -44,6 +45,7 @@ enum Confirm {
     ResetLesson(usize),
     ResetCourse,
     DeleteLoop(PathBuf),
+    ResetStats,
 }
 
 /// What the sequencer is currently used for.
@@ -90,6 +92,7 @@ struct App {
     seq_mode: SeqMode,
     jam: jam_page::JamSession,
     looper: loop_page::LoopSession,
+    stats: stats_page::StatsSession,
     /// Runs after SoundFonts finished loading in the background.
     after_load: Option<Box<dyn FnOnce(&mut App)>>,
 }
@@ -149,6 +152,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         seq_mode: SeqMode::Idle,
         jam: jam_page::JamSession::default(),
         looper: loop_page::LoopSession::default(),
+        stats: stats_page::StatsSession::new(0),
         after_load: None,
     };
 
@@ -228,9 +232,14 @@ fn start_snapshot_tour(dir: PathBuf) {
                 6 => { app.open_course(app.lib.courses.len().saturating_sub(1)); "07-course" }
                 7 => { app.ask_confirm(Confirm::ResetCourse); "08-reset" }
                 8 => { app.cancel_confirm(); app.navigate(Page::Settings, true); "09-settings" }
-                9 => { app.navigate(Page::Jam, true); "10-jam" }
+                9 => {
+                    app.navigate(Page::Jam, true);
+                    app.set_key_hints(&[0, 4, 7]);
+                    "10-jam"
+                }
                 10 => { app.navigate(Page::Looper, true); "11-looper" }
-                11 => { app.play_lesson(0, 0); "12-player" }
+                11 => { app.navigate(Page::Stats, true); "12-stats" }
+                12 => { app.set_key_hints(&[]); app.play_lesson(0, 0); "13-player" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -241,9 +250,10 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 12] = [
+const SNAP_NAMES: [&str; 13] = [
     "01-home", "02-soundfonts", "03-instruments", "04-play", "05-favorites",
-    "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-player",
+    "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-stats",
+    "13-player",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -258,6 +268,7 @@ fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8P
 pub fn shutdown() {
     with_app(|app| {
         app.save_playing_progress();
+        app.flush_stats();
         app.playing = None;
         app.seq = None;
         app.store.save();
@@ -314,6 +325,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_ask_reset_lesson, |i| |app: &mut App| app.ask_confirm(Confirm::ResetLesson(i as usize)));
     on!(s, on_ask_reset_course, | | |app: &mut App| app.ask_confirm(Confirm::ResetCourse));
     on!(s, on_toggle_lesson_done, |i| |app: &mut App| app.toggle_lesson_done(i as usize));
+    on!(s, on_ask_reset_stats, | | |app: &mut App| app.ask_confirm(Confirm::ResetStats));
     on!(s, on_confirm_ok, | | |app: &mut App| app.confirm_ok());
     on!(s, on_confirm_cancel, | | |app: &mut App| app.cancel_confirm());
     on!(s, on_player_toggle, | | |app: &mut App| app.player_toggle());
@@ -343,9 +355,9 @@ fn build_keyboard() -> (Rc<VecModel<PianoKey>>, Vec<Option<usize>>) {
     let mut white_index = 0.0f32;
     for note in LOWEST_KEY..=HIGHEST_KEY {
         if is_black(note) {
-            blacks.push((note, PianoKey { note: note as i32, pos: white_index - 0.31, black: true, on: false }));
+            blacks.push((note, PianoKey { note: note as i32, pos: white_index - 0.31, black: true, on: false, hint: 0 }));
         } else {
-            whites.push((note, PianoKey { note: note as i32, pos: white_index, black: false, on: false }));
+            whites.push((note, PianoKey { note: note as i32, pos: white_index, black: false, on: false, hint: 0 }));
             white_index += 1.0;
         }
     }
@@ -406,6 +418,7 @@ impl App {
         }
 
         self.tick_player();
+        self.tick_stats();
     }
 
     fn refresh_status(&self) {
@@ -467,6 +480,7 @@ impl App {
             Page::Course => self.refresh_course(),
             Page::Jam => self.jam_opened(),
             Page::Looper => self.loop_opened(),
+            Page::Stats => self.refresh_stats(),
             _ => {}
         }
         self.with_state(|s| s.set_page(page));
@@ -1103,11 +1117,13 @@ impl App {
             ..Default::default()
         };
         let stats = format!("{} {} · {done} {}", course.lessons.len(), tr("lessons", "Lektionen"), tr("completed", "abgeschlossen"));
+        let description = course.description.clone();
         self.with_state(|s| {
             s.set_lessons(model(rows));
             s.set_lessons_scroll_y(scroll_y);
             s.set_course(header);
             s.set_course_stats(stats.into());
+            s.set_course_description(description.into());
         });
     }
 
@@ -1160,8 +1176,13 @@ impl App {
                 format!("„{}“", path.file_stem().unwrap_or_default().to_string_lossy()),
                 tr("Delete", "Löschen"),
             ),
+            Confirm::ResetStats => (
+                tr("Reset statistics?", "Statistik zurücksetzen?"),
+                tr("All practice times and counts are deleted.", "Alle Übungszeiten und Zählungen werden gelöscht."),
+                tr("Reset", "Zurücksetzen"),
+            ),
         };
-        let delete = matches!(target, Confirm::DeleteLoop(_));
+        let delete = matches!(target, Confirm::DeleteLoop(_) | Confirm::ResetStats);
         self.confirm = Some(target);
         self.release_screen_keys();
         self.with_state(|s| {
@@ -1184,6 +1205,7 @@ impl App {
             Some(Confirm::DeleteLoop(path)) => self.loop_delete_file(&path),
             Some(Confirm::ResetLesson(l)) => self.reset_progress(Some(l)),
             Some(Confirm::ResetCourse) => self.reset_progress(None),
+            Some(Confirm::ResetStats) => self.reset_stats(),
             None => {}
         }
     }

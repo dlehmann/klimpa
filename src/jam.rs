@@ -207,6 +207,12 @@ pub struct JamOptions {
     pub drums: bool,
 }
 
+/// Pitch classes of one chord of the progression; the root comes first.
+pub fn chord_pitch_classes(key: u8, step: &Step) -> Vec<u8> {
+    let root = (key + step.0) % 12;
+    step.1.intervals().iter().map(|i| (root + i) % 12).collect()
+}
+
 /// Name of one chord of the progression, e.g. "Am".
 pub fn chord_name(key: u8, step: &Step, german: bool) -> String {
     format!("{}{}", chord::note_name((key + step.0) % 12, german), step.1.suffix())

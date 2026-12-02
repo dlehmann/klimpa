@@ -73,6 +73,8 @@ pub struct State {
     pub language: String,
     pub jam: JamSettings,
     pub loop_metronome: bool,
+    /// Practice statistics per day.
+    pub practice: crate::stats::Practice,
 }
 
 impl Default for State {
@@ -87,6 +89,7 @@ impl Default for State {
             language: "de".into(),
             jam: JamSettings::default(),
             loop_metronome: true,
+            practice: Default::default(),
         }
     }
 }

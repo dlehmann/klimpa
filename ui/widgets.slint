@@ -37,6 +37,17 @@ export struct PianoKey {
     pos: float,
     black: bool,
     on: bool,
+    // Tone of the current jam chord: 0 = no, 1 = chord tone, 2 = root.
+    hint: int,
+}
+
+export struct StatDay {
+    label: string,
+    date: string,
+    minutes: float,
+    // Minutes spent only watching lesson videos (drawn on top of the playing part).
+    video-minutes: float,
+    today: bool,
 }
 
 export struct JamChord {
@@ -409,6 +420,10 @@ export component PianoKeyboard inherits Rectangle {
         border-radius: 3px;
         background: k.on
             ? (k.black ? @linear-gradient(180deg, #ffcf6a 0%, #c77c00 100%) : @linear-gradient(180deg, #ffd27a 0%, #f5a524 100%))
+            : k.hint == 2
+            ? (k.black ? @linear-gradient(180deg, #c9ccd3 0%, #8c919b 100%) : @linear-gradient(180deg, #b4b9c2 0%, #8f95a0 100%))
+            : k.hint == 1
+            ? (k.black ? @linear-gradient(180deg, #a9adb5 0%, #6f747d 100%) : @linear-gradient(180deg, #d3d6dc 0%, #b0b5be 100%))
             : (k.black ? @linear-gradient(180deg, #3a3a3a 0%, #0a0a0a 100%) : @linear-gradient(180deg, #f7f7f7 0%, #d4d4d4 100%));
     }
     TouchArea {
@@ -433,6 +448,9 @@ export component ChoiceRow inherits Flickable {
     in property <bool> show-subtitle: false;
     callback clicked(int);
     height: root.show-subtitle ? 64px : 48px;
+    // A Flickable would otherwise be no wider than its content.
+    max-width: 100000px;
+    horizontal-stretch: 1;
     content-width: row.preferred-width;
     row := HorizontalLayout {
         spacing: 10px;

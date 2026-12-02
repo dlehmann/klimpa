@@ -1,7 +1,7 @@
 //! MIDI input: auto-connects to the first keyboard, forwards events to the synth
 //! and tracks which notes are currently sounding.
 
-use std::sync::atomic::{AtomicI32, Ordering};
+use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -56,6 +56,8 @@ pub struct Midi {
     /// Total transposition in semitones (transpose + 12 * octave).
     pub shift: Arc<AtomicI32>,
     pub tap: Tap,
+    /// Number of notes played so far (MIDI keyboard and on-screen keyboard).
+    pub notes: Arc<AtomicU64>,
     notify: Notify,
 }
 
@@ -68,6 +70,7 @@ impl Midi {
             keys: Arc::new(Mutex::new(KeyState::new())),
             shift: Arc::new(AtomicI32::new(0)),
             tap: Arc::new(Mutex::new(None)),
+            notes: Arc::new(AtomicU64::new(0)),
             notify: Arc::new(notify),
         }
     }
@@ -82,6 +85,7 @@ impl Midi {
             return;
         };
         if down && !slot {
+            self.notes.fetch_add(1, Ordering::Relaxed);
             self.synth.note_on(pitch, 100);
             send_tap(&self.tap, TapKind::On(pitch, 100));
         } else if !down && slot {
@@ -150,12 +154,16 @@ impl Midi {
         let keys = self.keys.clone();
         let shift = self.shift.clone();
         let tap = self.tap.clone();
+        let notes = self.notes.clone();
         let notify = self.notify.clone();
         let conn = input
             .connect(
                 &port,
                 "in",
                 move |_ts, msg, _| {
+                    if msg.first().is_some_and(|s| s & 0xF0 == 0x90) && msg.get(2).is_some_and(|&v| v > 0) {
+                        notes.fetch_add(1, Ordering::Relaxed);
+                    }
                     if handle_message(msg, &synth, &keys, &tap, shift.load(Ordering::Relaxed)) {
                         notify();
                     }

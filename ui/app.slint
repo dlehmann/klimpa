@@ -3,13 +3,13 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import {
-    Tile, LessonRow, PianoKey, StaffNote, JamChord, LoopTrack, Btn, ProgressBar, Cover, Badge, StarButton,
+    Tile, LessonRow, PianoKey, StaffNote, JamChord, StatDay, LoopTrack, Btn, ProgressBar, Cover, Badge, StarButton,
     TileCard, TileGrid, ChipStrip, ValueSlider, Stepper, PianoKeyboard, Staff, SectionLabel, ChoiceRow, IconToggle
 } from "widgets.slint";
 
-export { Tile, LessonRow, PianoKey, StaffNote, JamChord, LoopTrack }
+export { Tile, LessonRow, PianoKey, StaffNote, JamChord, StatDay, LoopTrack }
 
-export enum Page { home, soundfonts, instruments, play, favorites, courses, course, player, settings, jam, looper }
+export enum Page { home, soundfonts, instruments, play, favorites, courses, course, player, settings, jam, looper, stats }
 
 // Everything the screens show and every action they can trigger.
 export global AppState {
@@ -53,6 +53,7 @@ export global AppState {
     in property <[Tile]> courses;
     in property <Tile> course;
     in property <string> course-stats;
+    in property <string> course-description;
     in property <[LessonRow]> lessons;
     in property <length> lessons-scroll-y;
     in property <bool> has-continue;
@@ -97,6 +98,14 @@ export global AppState {
     in property <bool> jam-bass;
     in property <bool> jam-drums;
     in property <[float]> jam-volumes: [80, 80, 80];
+    // Statistics: today, week, streak, total (values and a detail line each).
+    in property <[string]> stats-values;
+    in property <[string]> stats-details;
+    in property <[StatDay]> stats-days;
+    in property <float> stats-scale: 30;
+    in property <string> stats-lessons;
+    in property <string> stats-play-total;
+    in property <string> stats-video-total;
     in property <int> jam-bpm;
     in property <bool> jam-running;
     in property <[JamChord]> jam-chords;
@@ -175,6 +184,7 @@ export global AppState {
     callback jam-toggle-bass();
     callback jam-toggle-drums();
     callback jam-set-volume(int, float);
+    callback ask-reset-stats();
     callback jam-change-bpm(int);
     callback jam-toggle();
 
@@ -378,6 +388,13 @@ component Sidebar inherits Rectangle {
             label: @tr("Loops");
             active: root.p == Page.looper;
             clicked => { AppState.navigate(Page.looper); }
+        }
+        SideItem {
+            x: 10px;
+            icon: Icons.stats;
+            label: @tr("Statistics");
+            active: root.p == Page.stats;
+            clicked => { AppState.navigate(Page.stats); }
         }
     }
     SideItem {
@@ -975,6 +992,15 @@ component CoursePage inherits HorizontalLayout {
             wrap: word-wrap;
         }
         Text { text: AppState.course-stats; color: Theme.dim; font-size: 14px; }
+        if AppState.course-description != "": Text {
+            text: AppState.course-description;
+            color: Theme.text;
+            opacity: 0.8;
+            font-size: 14px;
+            wrap: word-wrap;
+            overflow: elide;
+            max-height: 200px;
+        }
         HorizontalLayout {
             padding-top: 14px;
             Text { text: @tr("Course progress"); color: Theme.text; horizontal-stretch: 1; }
@@ -1664,9 +1690,136 @@ component SettingsPage inherits VerticalLayout {
         spacing: 12px;
         alignment: start;
         Btn { text: @tr("Rescan media"); icon: Icons.reset; has-icon: true; clicked => { AppState.rescan(); } }
+        Btn { kind: 2; text: @tr("Reset statistics"); icon: Icons.stats; has-icon: true; clicked => { AppState.ask-reset-stats(); } }
         Btn { kind: 2; text: @tr("Quit"); clicked => { AppState.quit(); } }
     }
     Text { text: "Klimpa " + AppState.version; color: Theme.dim; font-size: 13px; }
+}
+
+// ---------------------------------------------------------------- Statistics
+
+component StatCard inherits Rectangle {
+    in property <string> caption;
+    in property <string> value;
+    in property <string> detail;
+    in property <color> tone: Theme.accent;
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 4px;
+        Text { text: root.caption; color: Theme.dim; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+        Text { text: root.value; color: root.tone; font-size: 30px; font-weight: 800; }
+        Text { text: root.detail; color: Theme.dim; font-size: 13px; overflow: elide; }
+    }
+}
+
+component StatsPage inherits VerticalLayout {
+    padding: 26px;
+    padding-left: 32px;
+    padding-right: 32px;
+    spacing: 16px;
+    HorizontalLayout {
+        spacing: 16px;
+        height: 118px;
+        StatCard { caption: @tr("TODAY"); value: AppState.stats-values[0]; detail: AppState.stats-details[0]; }
+        StatCard { caption: @tr("LAST 7 DAYS"); value: AppState.stats-values[1]; detail: AppState.stats-details[1]; tone: Theme.text; }
+        StatCard { caption: @tr("STREAK"); value: AppState.stats-values[2]; detail: AppState.stats-details[2]; tone: Theme.ok; }
+        StatCard { caption: @tr("TOTAL"); value: AppState.stats-values[3]; detail: AppState.stats-details[3]; tone: Theme.text; }
+    }
+    Rectangle {
+        vertical-stretch: 1;
+        border-radius: Theme.radius;
+        background: Theme.panel;
+        VerticalLayout {
+            padding: 20px;
+            spacing: 12px;
+            HorizontalLayout {
+                spacing: 18px;
+                SectionLabel { text: @tr("PRACTICE TIME · LAST 14 DAYS"); horizontal-stretch: 1; }
+                HorizontalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 0;
+                    Rectangle { width: 10px; height: 10px; y: (parent.height - 10px) / 2; border-radius: 3px; background: Theme.accent; }
+                    Text { text: @tr("Playing"); color: Theme.dim; font-size: 13px; vertical-alignment: center; }
+                }
+                HorizontalLayout {
+                    spacing: 6px;
+                    horizontal-stretch: 0;
+                    Rectangle { width: 10px; height: 10px; y: (parent.height - 10px) / 2; border-radius: 3px; background: Theme.accent2; }
+                    Text { text: @tr("Watching lessons"); color: Theme.dim; font-size: 13px; vertical-alignment: center; }
+                }
+            }
+            chart := Rectangle {
+                vertical-stretch: 1;
+                property <length> bar-area: self.height - 40px;
+                // Guide lines at half and full scale.
+                for f in [0.5, 1.0]: Rectangle {
+                    y: chart.bar-area * (1 - f);
+                    height: 1px;
+                    background: Theme.line;
+                }
+                for f in [0.5, 1.0]: Text {
+                    x: 0;
+                    y: chart.bar-area * (1 - f) + 2px;
+                    text: Math.round(AppState.stats-scale * f) + " min";
+                    color: Theme.dim;
+                    font-size: 11px;
+                }
+                HorizontalLayout {
+                    padding-left: 48px;
+                    spacing: 10px;
+                    for d in AppState.stats-days: Rectangle {
+                        horizontal-stretch: 1;
+                        property <length> total: chart.bar-area * min(d.minutes / AppState.stats-scale, 1);
+                        property <length> video: chart.bar-area * min(d.video-minutes / AppState.stats-scale, 1);
+                        // Playing part (bottom) and lesson part (top).
+                        Rectangle {
+                            y: chart.bar-area - parent.total;
+                            height: parent.total;
+                            border-radius: 6px;
+                            background: Theme.accent;
+                        }
+                        Rectangle {
+                            y: chart.bar-area - parent.total;
+                            height: parent.video;
+                            border-radius: 6px;
+                            background: Theme.accent2;
+                        }
+                        if d.minutes >= 1: Text {
+                            y: chart.bar-area - parent.total - 18px;
+                            text: Math.round(d.minutes);
+                            color: Theme.dim;
+                            font-size: 11px;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            y: chart.bar-area + 6px;
+                            text: d.label;
+                            color: d.today ? Theme.accent : Theme.text;
+                            font-size: 13px;
+                            font-weight: d.today ? 800 : 400;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            y: chart.bar-area + 22px;
+                            text: d.date;
+                            color: Theme.dim;
+                            font-size: 10px;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+    }
+    HorizontalLayout {
+        spacing: 16px;
+        height: 112px;
+        StatCard { caption: @tr("PLAYED IN TOTAL"); value: AppState.stats-play-total; detail: @tr("time with notes being played"); tone: Theme.accent; }
+        StatCard { caption: @tr("LESSONS WATCHED"); value: AppState.stats-video-total; detail: @tr("time with a lesson video running"); tone: Theme.accent2; }
+        StatCard { caption: @tr("LESSONS COMPLETED"); value: AppState.stats-lessons; detail: @tr("in all courses"); tone: Theme.ok; }
+    }
 }
 
 // ---------------------------------------------------------------- Window
@@ -1689,7 +1842,8 @@ export component AppWindow inherits Window {
         p == Page.course ? @tr("Learn") + "  ›  " + AppState.course.title :
         p == Page.settings ? @tr("Setup") :
         p == Page.jam ? @tr("Play") + "  ›  " + @tr("Jam Session") :
-        p == Page.looper ? @tr("Loop Station") : "";
+        p == Page.looper ? @tr("Loop Station") :
+        p == Page.stats ? @tr("Statistics") : "";
 
     if root.p != Page.player: VerticalLayout {
         StatusBar { crumb: root.crumb; }
@@ -1717,6 +1871,7 @@ export component AppWindow inherits Window {
                 if root.p == Page.course: CoursePage { }
                 if root.p == Page.settings: SettingsPage { }
                 if root.p == Page.jam: JamPage { }
+                if root.p == Page.stats: StatsPage { }
                 if root.p == Page.looper: LoopPage { }
               }
             }

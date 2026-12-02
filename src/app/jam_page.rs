@@ -1,6 +1,6 @@
 //! Jam session page: accompaniment from a chord progression, a style and drums.
 
-use slint::SharedString;
+use slint::{Model, SharedString};
 
 use super::{App, SeqMode, model, with_app};
 use crate::i18n::tr;
@@ -259,8 +259,26 @@ impl App {
         }
         self.seq_mode = SeqMode::Idle;
         self.jam.last_chord = None;
+        self.set_key_hints(&[]);
         self.with_state(|s| s.set_jam_running(false));
         self.update_jam_position();
+    }
+
+    /// Marks the given pitch classes on the on-screen keyboard (the first one is the root).
+    pub(super) fn set_key_hints(&self, tones: &[u8]) {
+        for row in 0..self.keys_model.row_count() {
+            let Some(mut key) = self.keys_model.row_data(row) else { continue };
+            let pc = (key.note % 12) as u8;
+            let hint = match tones.iter().position(|&t| t == pc) {
+                Some(0) => 2,
+                Some(_) => 1,
+                None => 0,
+            };
+            if key.hint != hint {
+                key.hint = hint;
+                self.keys_model.set_row_data(row, key);
+            }
+        }
     }
 
     /// Current/next chord and beat display (called from the transport timer).
@@ -285,6 +303,8 @@ impl App {
         let matched = current.is_some() && !played.is_empty() && played == now;
         if current != self.jam.last_chord {
             self.jam.last_chord = current;
+            let tones = current.map(|c| jam::chord_pitch_classes(o.key, &prog.chords[c])).unwrap_or_default();
+            self.set_key_hints(&tones);
             let chords = self.jam_chords(current);
             self.with_state(|s| s.set_jam_chords(model(chords)));
         }
