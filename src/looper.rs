@@ -27,8 +27,55 @@ pub struct Track {
     pub sound: SoundRef,
     #[serde(default)]
     pub muted: bool,
+    /// Channel volume 0-100.
+    #[serde(default = "default_volume")]
+    pub volume: f32,
     /// Events with `ch` = 0; the playing channel is assigned when the loop is played.
     pub events: Vec<Ev>,
+}
+
+fn default_volume() -> f32 {
+    DEFAULT_VOLUME
+}
+
+pub const DEFAULT_VOLUME: f32 = 80.0;
+pub const CC_VOLUME: u8 = 7;
+
+/// MIDI channel volume (CC 7) for a volume of 0-100.
+pub fn volume_cc(volume: f32) -> u8 {
+    (volume.clamp(0.0, 100.0) * 1.27).round() as u8
+}
+
+/// Note bars of a track for a small preview: (start, length, height) all in 0..1,
+/// height 0 = highest note of the track. At most `max` notes.
+pub fn note_bars(track: &Track, len: u32, max: usize) -> Vec<(f32, f32, f32)> {
+    let mut notes: Vec<(u32, u32, u8)> = Vec::new();
+    let mut open: Vec<(u8, u32)> = Vec::new();
+    for e in &track.events {
+        match e.kind {
+            Kind::On => open.push((e.key, e.tick)),
+            Kind::Off => {
+                if let Some(i) = open.iter().position(|o| o.0 == e.key) {
+                    let (key, on) = open.swap_remove(i);
+                    notes.push((on, e.tick.max(on + 1), key));
+                }
+            }
+            Kind::Cc => {}
+        }
+    }
+    notes.extend(open.into_iter().map(|(key, on)| (on, len, key)));
+    notes.sort_by_key(|n| n.0);
+    notes.truncate(max);
+    let (lo, hi) = notes.iter().fold((u8::MAX, 0u8), |(lo, hi), n| (lo.min(n.2), hi.max(n.2)));
+    let span = hi.saturating_sub(lo).max(1) as f32;
+    let lenf = len.max(1) as f32;
+    notes
+        .iter()
+        .map(|&(on, off, key)| {
+            let y = if hi == lo { 0.5 } else { (hi - key) as f32 / span };
+            (on as f32 / lenf, ((off - on) as f32 / lenf).max(0.012), y)
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -61,6 +108,11 @@ impl Loop {
             .flat_map(|(t, ch)| t.events.iter().map(move |e| Ev { ch, ..*e }))
             .collect();
         Pattern::new(self.len_ticks(), events)
+    }
+
+    /// Channel and CC 7 value of every track.
+    pub fn channel_volumes(&self) -> Vec<(u8, u8)> {
+        self.tracks.iter().zip(TRACK_CHANNELS).map(|(t, ch)| (ch, volume_cc(t.volume))).collect()
     }
 
     /// Bit mask of the channels of muted tracks.
@@ -190,7 +242,16 @@ pub fn load(path: &Path) -> Result<Loop> {
 }
 
 /// Saved loops, newest first.
-pub fn list(root: &Path) -> Vec<(PathBuf, Loop)> {
+/// A saved loop file.
+#[derive(Debug, Clone)]
+pub struct SavedLoop {
+    pub path: PathBuf,
+    pub lp: Loop,
+    pub modified: std::time::SystemTime,
+}
+
+/// Saved loops, newest first.
+pub fn list(root: &Path) -> Vec<SavedLoop> {
     let mut v: Vec<(std::time::SystemTime, PathBuf, Loop)> = fs::read_dir(loops_dir(root))
         .map(|rd| {
             rd.filter_map(|e| e.ok())
@@ -205,7 +266,7 @@ pub fn list(root: &Path) -> Vec<(PathBuf, Loop)> {
         })
         .unwrap_or_default();
     v.sort_by(|a, b| b.0.cmp(&a.0));
-    v.into_iter().map(|(_, p, l)| (p, l)).collect()
+    v.into_iter().map(|(modified, path, lp)| SavedLoop { path, lp, modified }).collect()
 }
 
 // ---------------------------------------------------------------- WAV export
@@ -235,6 +296,9 @@ pub fn export_wav(lp: &Loop, tracks: &[RenderTrack], mix: &RenderMix, out: &Path
         }
     }
     synth.set_mix(mix.volume, mix.reverb, mix.chorus);
+    for (ch, v) in lp.channel_volumes() {
+        synth.cc_ch(ch, CC_VOLUME, v);
+    }
 
     let pattern = Pattern::new(
         lp.len_ticks(),
@@ -311,6 +375,21 @@ mod tests {
         assert_eq!(ons, [(0, 60), (96, 64), (360, 67)]);
         assert!(out.iter().all(|e| e.tick < len));
         assert_eq!(out.iter().filter(|e| e.kind == Kind::Off).count(), 3);
+    }
+
+    #[test]
+    fn preview_bars() {
+        let t = Track {
+            name: String::new(),
+            sound: SoundRef { soundfont: String::new(), bank: 0, program: 0 },
+            muted: false,
+            volume: DEFAULT_VOLUME,
+            events: vec![Ev::on(0, 0, 60, 100), Ev::off(96, 0, 60), Ev::on(192, 0, 72, 100)],
+        };
+        let bars = note_bars(&t, 384, 10);
+        assert_eq!(bars.len(), 2);
+        assert_eq!(bars[0], (0.0, 0.25, 1.0));
+        assert_eq!(bars[1], (0.5, 0.5, 0.0));
     }
 
     #[test]

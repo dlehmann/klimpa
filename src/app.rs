@@ -46,6 +46,7 @@ enum Confirm {
     ResetCourse,
     DeleteLoop(PathBuf),
     ResetStats,
+    DiscardLoop(loop_page::LoopAction),
 }
 
 /// What the sequencer is currently used for.
@@ -238,8 +239,13 @@ fn start_snapshot_tour(dir: PathBuf) {
                     "10-jam"
                 }
                 10 => { app.navigate(Page::Looper, true); "11-looper" }
-                11 => { app.navigate(Page::Stats, true); "12-stats" }
-                12 => { app.set_key_hints(&[]); app.play_lesson(0, 0); "13-player" }
+                11 => {
+                    app.loop_run(loop_page::LoopAction::Open { index: 0, play: false, show: true });
+                    "12-loop-tracks"
+                }
+                12 => { app.navigate(Page::Loops, true); "13-loops" }
+                13 => { app.navigate(Page::Stats, true); "14-stats" }
+                14 => { app.set_key_hints(&[]); app.play_lesson(0, 0); "15-player" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -250,10 +256,10 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 13] = [
+const SNAP_NAMES: [&str; 15] = [
     "01-home", "02-soundfonts", "03-instruments", "04-play", "05-favorites",
-    "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-stats",
-    "13-player",
+    "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-loop-tracks",
+    "13-loops", "14-stats", "15-player",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -462,7 +468,7 @@ impl App {
             if self.seq_mode == SeqMode::Jam && page != Page::Jam {
                 self.jam_stop();
             }
-            if self.seq_mode == SeqMode::Loop && page != Page::Looper {
+            if self.seq_mode == SeqMode::Loop && page != Page::Looper && page != Page::Loops {
                 self.loop_stop();
             }
         }
@@ -479,7 +485,7 @@ impl App {
             Page::Courses => self.refresh_courses(),
             Page::Course => self.refresh_course(),
             Page::Jam => self.jam_opened(),
-            Page::Looper => self.loop_opened(),
+            Page::Looper | Page::Loops => self.loop_opened(),
             Page::Stats => self.refresh_stats(),
             _ => {}
         }
@@ -507,7 +513,7 @@ impl App {
         }
         let page = self.current_page();
         let in_jam = page == Page::Jam || self.seq_mode == SeqMode::Jam || self.sound_return == Some(Page::Jam);
-        let in_loop = page == Page::Looper || self.seq_mode == SeqMode::Loop || self.sound_return == Some(Page::Looper);
+        let in_loop = page == Page::Looper || page == Page::Loops || self.seq_mode == SeqMode::Loop || self.sound_return == Some(Page::Looper);
         if in_jam || in_loop {
             if let Some(b) = self.backing_font() {
                 add(&self.lib.soundfonts[b].file_name.clone());
@@ -1176,13 +1182,22 @@ impl App {
                 format!("„{}“", path.file_stem().unwrap_or_default().to_string_lossy()),
                 tr("Delete", "Löschen"),
             ),
+            Confirm::DiscardLoop(_) => (
+                tr("Discard unsaved loop?", "Ungespeicherten Loop verwerfen?"),
+                format!(
+                    "„{}“ – {}",
+                    if self.looper.lp.name.is_empty() { tr("New loop", "Neuer Loop") } else { self.looper.lp.name.clone() },
+                    tr("the recorded tracks are lost.", "die aufgenommenen Spuren gehen verloren.")
+                ),
+                tr("Discard", "Verwerfen"),
+            ),
             Confirm::ResetStats => (
                 tr("Reset statistics?", "Statistik zurücksetzen?"),
                 tr("All practice times and counts are deleted.", "Alle Übungszeiten und Zählungen werden gelöscht."),
                 tr("Reset", "Zurücksetzen"),
             ),
         };
-        let delete = matches!(target, Confirm::DeleteLoop(_) | Confirm::ResetStats);
+        let delete = matches!(target, Confirm::DeleteLoop(_) | Confirm::ResetStats | Confirm::DiscardLoop(_));
         self.confirm = Some(target);
         self.release_screen_keys();
         self.with_state(|s| {
@@ -1206,6 +1221,7 @@ impl App {
             Some(Confirm::ResetLesson(l)) => self.reset_progress(Some(l)),
             Some(Confirm::ResetCourse) => self.reset_progress(None),
             Some(Confirm::ResetStats) => self.reset_stats(),
+            Some(Confirm::DiscardLoop(action)) => self.loop_run(action),
             None => {}
         }
     }

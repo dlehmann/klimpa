@@ -280,3 +280,72 @@ msgstr "in allen Kursen"
 
 msgid "Reset statistics"
 msgstr "Statistik zurücksetzen"
+
+msgid "Add drum track"
+msgstr "Schlagzeugspur hinzufügen"
+
+msgid "A–Z"
+msgstr "A–Z"
+
+msgid "BARS"
+msgstr "TAKTE"
+
+msgid "Choose a sound first"
+msgstr "zuerst einen Sound wählen"
+
+msgid "Choose a style"
+msgstr "Stil wählen"
+
+msgid "Delete track"
+msgstr "Spur löschen"
+
+msgid "Free"
+msgstr "Frei"
+
+msgid "Mute"
+msgstr "Stumm schalten"
+
+msgid "Newest"
+msgstr "Neueste"
+
+msgid "New loop"
+msgstr "Neuer Loop"
+
+msgid "New track"
+msgstr "Neue Spur"
+
+msgid "No saved loops yet"
+msgstr "noch keine gespeicherten Loops"
+
+msgid "Open"
+msgstr "Öffnen"
+
+msgid "playing"
+msgstr "wird abgespielt"
+
+msgid "RECORDING"
+msgstr "AUFNAHME"
+
+msgid "Saved loops"
+msgstr "Gespeicherte Loops"
+
+msgid "Sound"
+msgstr "Sound"
+
+msgid "start an empty session"
+msgstr "leere Session starten"
+
+msgid "Tempo"
+msgstr "Tempo"
+
+msgid "TEMPO"
+msgstr "TEMPO"
+
+msgid "tracks"
+msgstr "Spuren"
+
+msgid "Unmute"
+msgstr "Ton an"
+
+msgid "up to 12 tracks"
+msgstr "bis zu 12 Spuren"

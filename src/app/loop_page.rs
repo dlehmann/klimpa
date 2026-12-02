@@ -3,16 +3,39 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 
-use slint::SharedString;
+use slint::{Model, SharedString};
 
 use super::{App, Confirm, SeqMode, model, with_app};
 use crate::i18n::tr;
 use crate::jam::{self, STYLES};
 use crate::library;
-use crate::looper::{self, BAR_CHOICES, BEATS_PER_BAR, Loop, MAX_TRACKS, QUANTIZE_CHOICES, TRACK_CHANNELS, TapEvent, TapKind, Track};
+use crate::looper::{
+    self, BAR_CHOICES, BEATS_PER_BAR, CC_VOLUME, DEFAULT_VOLUME, Loop, MAX_TRACKS, QUANTIZE_CHOICES, SavedLoop, TRACK_CHANNELS,
+    TapEvent, TapKind, Track,
+};
 use crate::seq::{DRUM_CH, PPQ, SwapAt};
 use crate::state::SoundRef;
-use crate::{AppState, LoopTrack, Page, Tile};
+use crate::{AppState, LoopCard, LoopChip, LoopTrack, NoteBar, Page};
+
+/// Notes drawn at most per track tile.
+const PREVIEW_NOTES: usize = 160;
+/// Activity bars on a saved-loop card.
+const CARD_BARS: usize = 12;
+
+/// Slot kinds of the track grid (must match `LoopTile` in ui/app.slint).
+const SLOT_TRACK: i32 = 0;
+const SLOT_RECORDING: i32 = 1;
+const SLOT_ADD: i32 = 2;
+const SLOT_DRUMS: i32 = 3;
+const SLOT_FREE: i32 = 4;
+
+/// Something that would replace an unsaved loop, waiting for confirmation.
+#[derive(Debug, Clone, Copy)]
+pub enum LoopAction {
+    /// Open saved loop `index`; `play` starts it (preview).
+    Open { index: usize, play: bool, show: bool },
+    New,
+}
 
 struct Recording {
     /// Absolute sequencer ticks of the recorded pass.
@@ -30,7 +53,9 @@ pub struct LoopSession {
     file: Option<PathBuf>,
     dirty: bool,
     recording: Option<Recording>,
-    saved: Vec<(PathBuf, Loop)>,
+    saved: Vec<SavedLoop>,
+    /// 0 = newest first, 1 = by name, 2 = by tempo.
+    sort: usize,
     exporting: bool,
 }
 
@@ -49,11 +74,15 @@ pub fn connect(s: &AppState) {
     cb!(on_loop_toggle_mute, |i| |app: &mut App| app.loop_toggle_mute(i as usize));
     cb!(on_loop_delete_track, |i| |app: &mut App| app.loop_delete_track(i as usize));
     cb!(on_loop_add_drums, |i| |app: &mut App| app.loop_add_drums(i as usize));
-    cb!(on_loop_new, | | |app: &mut App| app.loop_new());
+    cb!(on_loop_new, | | |app: &mut App| app.loop_request(LoopAction::New));
     cb!(on_loop_save, | | |app: &mut App| app.loop_save());
     cb!(on_loop_export, | | |app: &mut App| app.loop_export());
-    cb!(on_loop_open, |i| |app: &mut App| app.loop_open(i as usize));
+    cb!(on_loop_open, |i| |app: &mut App| app.loop_request(LoopAction::Open { index: i as usize, play: false, show: true }));
+    cb!(on_loop_preview, |i| |app: &mut App| app.loop_preview(i as usize));
+    cb!(on_loop_export_saved, |i| |app: &mut App| app.loop_export_saved(i as usize));
     cb!(on_loop_delete_saved, |i| |app: &mut App| app.loop_ask_delete(i as usize));
+    cb!(on_loop_set_volume, |i, v| |app: &mut App| app.loop_set_volume(i as usize, v));
+    cb!(on_loop_set_sort, |i| |app: &mut App| app.loop_set_sort(i as usize));
 }
 
 impl App {
@@ -66,7 +95,24 @@ impl App {
     }
 
     pub(super) fn loop_opened(&mut self) {
-        self.looper.saved = looper::list(&self.root);
+        self.loop_reload_saved();
+        self.refresh_loop();
+    }
+
+    /// Reads the saved loops and sorts them as chosen.
+    fn loop_reload_saved(&mut self) {
+        let mut saved = looper::list(&self.root);
+        match self.looper.sort {
+            1 => saved.sort_by_key(|s| s.lp.name.to_lowercase()),
+            2 => saved.sort_by_key(|s| s.lp.bpm),
+            _ => {}
+        }
+        self.looper.saved = saved;
+    }
+
+    fn loop_set_sort(&mut self, sort: usize) {
+        self.looper.sort = sort.min(2);
+        self.loop_reload_saved();
         self.refresh_loop();
     }
 
@@ -82,45 +128,110 @@ impl App {
             .unwrap_or_else(|| (format!("{} {}:{}", sound.soundfont, sound.bank, sound.program), library::icon::NOTE, 0))
     }
 
-    fn refresh_loop(&mut self) {
+    /// Tiles of the track grid: tracks, the running recording, then "add" tiles.
+    fn loop_slots(&self) -> Vec<LoopTrack> {
         let lp = &self.looper.lp;
-        let tracks: Vec<LoopTrack> = lp
+        let len = lp.len_ticks();
+        let mut slots: Vec<LoopTrack> = lp
             .tracks
             .iter()
             .map(|t| {
                 let (sound, icon, color) = self.sound_name(&t.sound);
                 let notes = t.events.iter().filter(|e| e.kind == crate::seq::Kind::On).count();
+                let bars: Vec<NoteBar> = looper::note_bars(t, len, PREVIEW_NOTES)
+                    .into_iter()
+                    .map(|(x, w, y)| NoteBar { x, w, y })
+                    .collect();
                 LoopTrack {
+                    kind: SLOT_TRACK,
                     title: t.name.clone().into(),
-                    subtitle: format!("{sound} · {notes} {}", tr("notes", "Noten")).into(),
+                    subtitle: if t.muted {
+                        tr("muted", "stumm").into()
+                    } else {
+                        format!("{sound} · {notes} {}", tr("notes", "Töne")).into()
+                    },
                     muted: t.muted,
                     icon,
                     color,
+                    volume: t.volume,
+                    notes: model(bars),
                 }
             })
             .collect();
+        if let Some(rec) = &self.looper.recording {
+            let (sound, icon, _) = self.sound_name(&rec.sound);
+            slots.push(LoopTrack {
+                kind: SLOT_RECORDING,
+                title: sound.into(),
+                subtitle: format!("{} {}", tr("Track", "Spur"), slots.len() + 1).into(),
+                icon,
+                ..Default::default()
+            });
+        }
+        let mut free = [SLOT_ADD, SLOT_DRUMS].into_iter();
+        while slots.len() < MAX_TRACKS {
+            slots.push(LoopTrack { kind: free.next().unwrap_or(SLOT_FREE), ..Default::default() });
+        }
+        slots
+    }
+
+    fn loop_cards(&self) -> Vec<LoopCard> {
         let current = self.looper.file.clone();
-        let saved: Vec<Tile> = self
-            .looper
+        let now = chrono::Local::now();
+        self.looper
             .saved
             .iter()
             .enumerate()
-            .map(|(i, (path, l))| Tile {
-                id: i as i32,
-                title: l.name.clone().into(),
-                subtitle: format!(
-                    "{} {} · {} {} · {} BPM",
-                    l.bars,
-                    tr(if l.bars == 1 { "bar" } else { "bars" }, if l.bars == 1 { "Takt" } else { "Takte" }),
-                    l.tracks.len(),
-                    tr("tracks", "Spuren"),
-                    l.bpm
-                )
-                .into(),
-                active: current.as_ref() == Some(path),
-                ..Default::default()
+            .map(|(i, s)| {
+                let l = &s.lp;
+                let when: chrono::DateTime<chrono::Local> = s.modified.into();
+                let days = (now.date_naive() - when.date_naive()).num_days();
+                let date = match days {
+                    0 => format!("{} {}", tr("today", "heute"), when.format("%H:%M")),
+                    1 => tr("yesterday", "gestern"),
+                    _ => when.format("%d.%m.%Y").to_string(),
+                };
+                // Note density over the loop, for the little bar chart on the card.
+                let len = l.len_ticks().max(1);
+                let mut density = [0u32; CARD_BARS];
+                for t in &l.tracks {
+                    for e in t.events.iter().filter(|e| e.kind == crate::seq::Kind::On) {
+                        density[(e.tick as usize * CARD_BARS / len as usize).min(CARD_BARS - 1)] += 1;
+                    }
+                }
+                let max = density.iter().copied().max().unwrap_or(0).max(1) as f32;
+                let chips: Vec<LoopChip> = l
+                    .tracks
+                    .iter()
+                    .map(|t| {
+                        let (_, icon, color) = self.sound_name(&t.sound);
+                        LoopChip { icon, color }
+                    })
+                    .collect();
+                LoopCard {
+                    id: i as i32,
+                    title: l.name.clone().into(),
+                    subtitle: format!(
+                        "{} BPM · {} {} · {date}",
+                        l.bpm,
+                        l.bars,
+                        tr(if l.bars == 1 { "bar" } else { "bars" }, if l.bars == 1 { "Takt" } else { "Takte" }),
+                    )
+                    .into(),
+                    color: library::color_for(&l.name),
+                    active: current.as_ref() == Some(&s.path),
+                    chips: model(chips),
+                    bars: model(density.iter().map(|&d| 0.15 + 0.85 * d as f32 / max).collect()),
+                }
             })
-            .collect();
+            .collect()
+    }
+
+    fn refresh_loop(&mut self) {
+        let lp = &self.looper.lp;
+        let slots = self.loop_slots();
+        let cards = self.loop_cards();
+        let track_count = lp.tracks.len() as i32;
         let de = crate::i18n::is_german();
         let drum_styles: Vec<SharedString> = STYLES.iter().map(|s| (if de { s.name_de } else { s.name_en }).into()).collect();
         let quantize = match lp.quantize {
@@ -130,6 +241,7 @@ impl App {
         let name = if lp.name.is_empty() { tr("New loop", "Neuer Loop") } else { lp.name.clone() };
         let (bpm, bars, dirty, metronome) = (lp.bpm, lp.bars, self.looper.dirty, self.store.state.loop_metronome);
         let can_change_bars = lp.tracks.is_empty();
+        let sort = self.looper.sort as i32;
         self.with_state(|s| {
             s.set_loop_name(name.into());
             s.set_loop_dirty(dirty);
@@ -138,8 +250,10 @@ impl App {
             s.set_loop_bars_locked(!can_change_bars);
             s.set_loop_quantize_text(quantize.into());
             s.set_loop_metronome(metronome);
-            s.set_loop_tracks(model(tracks));
-            s.set_loop_saved(model(saved));
+            s.set_loop_slots(model(slots));
+            s.set_loop_track_count(track_count);
+            s.set_loop_cards(model(cards));
+            s.set_loop_sort(sort);
             s.set_loop_drum_styles(model(drum_styles));
             s.set_loop_beats((bars * BEATS_PER_BAR) as i32);
         });
@@ -204,6 +318,9 @@ impl App {
             if let Err(e) = synth.select_on(ch, &self.lib.soundfonts[i].path, t.sound.bank, t.sound.program) {
                 eprintln!("loop track {}: {e:#}", t.name);
             }
+        }
+        for (ch, v) in self.looper.lp.channel_volumes() {
+            synth.cc_ch(ch, CC_VOLUME, v);
         }
         // Metronome: wood blocks of the standard kit.
         if let Some(b) = self.backing_font() {
@@ -281,7 +398,7 @@ impl App {
     fn loop_record(&mut self) {
         if self.looper.recording.is_some() {
             self.loop_cancel_recording();
-            self.update_loop_status();
+            self.refresh_loop();
             return;
         }
         if self.looper.lp.tracks.len() >= MAX_TRACKS {
@@ -316,7 +433,7 @@ impl App {
         let (tx, rx) = channel();
         *midi.tap.lock().unwrap() = Some(tx);
         self.looper.recording = Some(Recording { start, end: start + len, rx, events: Vec::new(), sound });
-        self.update_loop_status();
+        self.refresh_loop();
     }
 
     fn loop_cancel_recording(&mut self) {
@@ -339,7 +456,7 @@ impl App {
         if finished {
             self.loop_finish_recording();
         }
-        if self.current_page() == Page::Looper {
+        if matches!(self.current_page(), Page::Looper | Page::Loops) {
             self.update_loop_status();
         }
     }
@@ -353,13 +470,13 @@ impl App {
         let events = looper::take_recording(&rec.events, rec.start, lp.len_ticks(), lp.quantize);
         if !looper::has_notes(&events) {
             self.show_message(tr("Nothing was played – nothing recorded", "Nichts gespielt – keine Spur aufgenommen"));
-            self.update_loop_status();
+            self.refresh_loop();
             return;
         }
         let (sound_name, _, _) = self.sound_name(&rec.sound);
         let ch = TRACK_CHANNELS[self.looper.lp.tracks.len()];
         let catch_up: Vec<crate::seq::Ev> = events.iter().map(|e| crate::seq::Ev { ch, ..*e }).collect();
-        self.looper.lp.tracks.push(Track { name: sound_name, sound: rec.sound, muted: false, events });
+        self.looper.lp.tracks.push(Track { name: sound_name, sound: rec.sound, muted: false, volume: DEFAULT_VOLUME, events });
         self.loop_select_sounds();
         self.looper.dirty = true;
         self.loop_apply_pattern(&catch_up);
@@ -423,6 +540,26 @@ impl App {
         self.refresh_loop();
     }
 
+    fn loop_set_volume(&mut self, i: usize, value: f32) {
+        let Some(t) = self.looper.lp.tracks.get_mut(i) else { return };
+        t.volume = value.clamp(0.0, 100.0).round();
+        let cc = looper::volume_cc(t.volume);
+        self.looper.dirty = true;
+        if let Some(synth) = &self.synth {
+            synth.cc_ch(TRACK_CHANNELS[i], CC_VOLUME, cc);
+        }
+        // Update only this tile: the full refresh would rebuild every preview while dragging.
+        let vol = self.looper.lp.tracks[i].volume;
+        self.with_state(|s| {
+            let slots = s.get_loop_slots();
+            if let Some(mut slot) = slots.row_data(i) {
+                slot.volume = vol;
+                slots.set_row_data(i, slot);
+            }
+            s.set_loop_dirty(true);
+        });
+    }
+
     fn loop_delete_track(&mut self, i: usize) {
         if i >= self.looper.lp.tracks.len() {
             return;
@@ -450,20 +587,66 @@ impl App {
         let sound = SoundRef { soundfont: sf.file_name.clone(), bank: 128, program: kit };
         let events = jam::drum_events(st, self.looper.lp.len_ticks(), 0);
         let name = format!("{} ({})", tr("Drums", "Schlagzeug"), if crate::i18n::is_german() { st.name_de } else { st.name_en });
-        self.looper.lp.tracks.push(Track { name, sound, muted: false, events });
+        self.looper.lp.tracks.push(Track { name, sound, muted: false, volume: DEFAULT_VOLUME, events });
         if self.seq_mode == SeqMode::Loop {
             self.loop_select_sounds();
         }
         self.loop_changed();
     }
 
-    fn loop_new(&mut self) {
-        self.loop_stop();
-        let bpm = self.looper.lp.bpm;
-        self.looper.lp = Loop { bpm, ..Loop::default() };
-        self.looper.file = None;
-        self.looper.dirty = false;
-        self.refresh_loop();
+    /// Runs `action`, asking first if it would throw away unsaved tracks.
+    fn loop_request(&mut self, action: LoopAction) {
+        let same = match action {
+            LoopAction::Open { index, .. } => {
+                self.looper.saved.get(index).is_some_and(|s| self.looper.file.as_ref() == Some(&s.path))
+            }
+            LoopAction::New => false,
+        };
+        if self.looper.dirty && !self.looper.lp.tracks.is_empty() && !same {
+            self.ask_confirm(Confirm::DiscardLoop(action));
+        } else {
+            self.loop_run(action);
+        }
+    }
+
+    pub(super) fn loop_run(&mut self, action: LoopAction) {
+        match action {
+            LoopAction::New => {
+                self.loop_stop();
+                let bpm = self.looper.lp.bpm;
+                self.looper.lp = Loop { bpm, ..Loop::default() };
+                self.looper.file = None;
+                self.looper.dirty = false;
+                self.refresh_loop();
+                self.navigate(Page::Looper, false);
+            }
+            LoopAction::Open { index, play, show } => {
+                let Some(saved) = self.looper.saved.get(index).cloned() else { return };
+                if self.looper.file.as_ref() != Some(&saved.path) {
+                    self.loop_stop();
+                    self.looper.lp = saved.lp;
+                    self.looper.file = Some(saved.path);
+                    self.looper.dirty = false;
+                    self.refresh_loop();
+                }
+                if play && self.seq_mode != SeqMode::Loop {
+                    self.loop_start(0, |_| {});
+                }
+                if show {
+                    self.navigate(Page::Looper, false);
+                }
+            }
+        }
+    }
+
+    /// Plays or stops a saved loop from the library.
+    fn loop_preview(&mut self, i: usize) {
+        let is_current = self.looper.saved.get(i).is_some_and(|s| self.looper.file.as_ref() == Some(&s.path));
+        if is_current && self.seq_mode == SeqMode::Loop {
+            self.loop_stop();
+        } else {
+            self.loop_request(LoopAction::Open { index: i, play: true, show: false });
+        }
     }
 
     fn loop_save(&mut self) {
@@ -478,7 +661,7 @@ impl App {
             Ok(path) => {
                 self.looper.file = Some(path);
                 self.looper.dirty = false;
-                self.looper.saved = looper::list(&self.root);
+                self.loop_reload_saved();
                 self.show_message(format!("{} „{}“", tr("Saved", "Gespeichert:"), self.looper.lp.name));
             }
             Err(e) => self.show_message(format!("{}: {e:#}", tr("Saving failed", "Speichern fehlgeschlagen"))),
@@ -486,18 +669,9 @@ impl App {
         self.refresh_loop();
     }
 
-    fn loop_open(&mut self, i: usize) {
-        let Some((path, lp)) = self.looper.saved.get(i).cloned() else { return };
-        self.loop_stop();
-        self.looper.lp = lp;
-        self.looper.file = Some(path);
-        self.looper.dirty = false;
-        self.refresh_loop();
-    }
-
     fn loop_ask_delete(&mut self, i: usize) {
-        if let Some((path, _)) = self.looper.saved.get(i) {
-            let path = path.clone();
+        if let Some(saved) = self.looper.saved.get(i) {
+            let path = saved.path.clone();
             self.ask_confirm(Confirm::DeleteLoop(path));
         }
     }
@@ -510,8 +684,14 @@ impl App {
             self.looper.file = None;
             self.looper.dirty = true;
         }
-        self.looper.saved = looper::list(&self.root);
+        self.loop_reload_saved();
         self.refresh_loop();
+    }
+
+    fn loop_export_saved(&mut self, i: usize) {
+        let Some(saved) = self.looper.saved.get(i) else { return };
+        let lp = saved.lp.clone();
+        self.export_loop(lp);
     }
 
     fn loop_export(&mut self) {
@@ -519,15 +699,25 @@ impl App {
             self.show_message(tr("Record a track first", "Bitte zuerst eine Spur aufnehmen"));
             return;
         }
-        if self.looper.exporting {
-            return;
-        }
         if self.looper.lp.name.is_empty() {
             self.looper.lp.name = format!("Loop {}", chrono::Local::now().format("%d.%m. %H:%M"));
             self.looper.dirty = true;
         }
+        let lp = self.looper.lp.clone();
+        self.export_loop(lp);
+    }
+
+    /// Renders `lp` to a WAV file in the exports folder (in the background).
+    fn export_loop(&mut self, lp: Loop) {
+        if self.looper.exporting {
+            return;
+        }
+        if lp.tracks.iter().all(|t| t.muted) {
+            self.show_message(tr("This loop has no audible tracks", "Dieser Loop hat keine hörbaren Spuren"));
+            return;
+        }
         let mut tracks = Vec::new();
-        for t in &self.looper.lp.tracks {
+        for t in &lp.tracks {
             let Some(i) = self.lib.soundfont_index(&t.sound.soundfont) else {
                 self.show_message(format!("{}: {}", tr("SoundFont missing", "Soundfont fehlt"), t.sound.soundfont));
                 return;
@@ -536,7 +726,6 @@ impl App {
         }
         let m = &self.store.state.mixer;
         let mix = looper::RenderMix { volume: m.volume, reverb: m.reverb, chorus: m.chorus };
-        let lp = self.looper.lp.clone();
         let out = looper::exports_dir(&self.root).join(format!("{}.wav", looper::file_stem(&lp.name)));
         self.looper.exporting = true;
         let text = format!("{} „{}“ …", tr("Exporting", "Exportiere"), lp.name);

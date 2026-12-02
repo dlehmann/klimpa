@@ -56,12 +56,40 @@ export struct JamChord {
     active: bool,
 }
 
+// One note in a track preview; all values 0..1 (y = 0 is the highest note).
+export struct NoteBar {
+    x: float,
+    w: float,
+    y: float,
+}
+
+// A tile of the loop station grid.
 export struct LoopTrack {
+    // 0 = track, 1 = recording, 2 = add track, 3 = add drums, 4 = free
+    kind: int,
     title: string,
     subtitle: string,
     muted: bool,
     icon: int,
     color: int,
+    volume: float,
+    notes: [NoteBar],
+}
+
+export struct LoopChip {
+    icon: int,
+    color: int,
+}
+
+// A saved loop in the library.
+export struct LoopCard {
+    id: int,
+    title: string,
+    subtitle: string,
+    color: int,
+    active: bool,
+    chips: [LoopChip],
+    bars: [float],
 }
 
 export struct StaffNote {
