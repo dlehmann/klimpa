@@ -63,6 +63,7 @@ and GStreamer.
 ```json
 {
   "title": "Piano Komplettkurs",
+  "description": "From the first notes to the stage: songs by ear, technique, chords and more.",
   "lessons": [
     "01 Big Picture/01 Intro.mp4",
     { "file": "01 Big Picture/02 Summary.mp4", "title": "Summary" }
@@ -71,6 +72,7 @@ and GStreamer.
 ```
 
 - `title` (optional) replaces the folder name as course title.
+- `description` (optional) is shown on the course page below the title.
 - `lessons` lists files relative to the course folder in the order they are shown; an entry
   is a path or an object with `file` and an optional display `title`.
 - Files that are not listed are appended in natural order, so new files never disappear.

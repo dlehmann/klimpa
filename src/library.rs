@@ -75,6 +75,7 @@ pub struct Lesson {
 #[derive(Debug, Clone)]
 pub struct Course {
     pub title: String,
+    pub description: String,
     pub image: Option<PathBuf>,
     pub lessons: Vec<Lesson>,
 }
@@ -184,6 +185,8 @@ fn scan_soundfonts(dir: &Path) -> Vec<Soundfont> {
 #[serde(default)]
 pub struct CourseFile {
     pub title: Option<String>,
+    /// Short course description shown on the course page.
+    pub description: Option<String>,
     pub lessons: Vec<CourseEntry>,
 }
 
@@ -260,7 +263,9 @@ fn scan_courses(dir: &Path) -> Vec<Course> {
             if let Some(cf) = &course_file {
                 lessons = apply_course_file(&course_dir, cf, lessons);
             }
+            let description = course_file.as_ref().and_then(|cf| cf.description.clone()).unwrap_or_default();
             Course {
+                description,
                 title: course_file
                     .and_then(|cf| cf.title)
                     .unwrap_or_else(|| course_dir.file_name().unwrap_or_default().to_string_lossy().into_owned()),

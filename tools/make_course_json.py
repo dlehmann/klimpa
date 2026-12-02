@@ -57,6 +57,7 @@ def main():
         collect(course_dir, course_dir, lessons)
         data = {
             "title": course_dir.name,
+            "description": "",
             "lessons": [p.relative_to(course_dir).as_posix() for p in lessons],
         }
         target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
