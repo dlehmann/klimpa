@@ -1234,19 +1234,22 @@ impl App {
         }
     }
 
-    /// Saves everything and switches the device off (`systemctl poweroff`).
+    /// Saves everything and switches the device off: asks the GNOME session first (works no
+    /// matter how Klimpa was started), `systemctl poweroff` as fallback.
     fn power_off(&mut self) {
         self.save_playing_progress();
         self.flush_stats();
         self.store.save();
         self.show_message(tr("Shutting down …", "Wird heruntergefahren …"));
         std::thread::spawn(|| {
-            let result = std::process::Command::new("systemctl").arg("poweroff").status();
-            let failed = match result {
-                Ok(status) if status.success() => None,
-                Ok(status) => Some(format!("systemctl: {status}")),
-                Err(e) => Some(e.to_string()),
+            let run = |cmd: &str, args: &[&str]| match std::process::Command::new(cmd).args(args).status() {
+                Ok(status) if status.success() => Ok(()),
+                Ok(status) => Err(format!("{cmd}: {status}")),
+                Err(e) => Err(format!("{cmd}: {e}")),
             };
+            let failed = run("gnome-session-quit", &["--power-off", "--no-prompt"])
+                .or_else(|_| run("systemctl", &["poweroff"]))
+                .err();
             if let Some(err) = failed {
                 let _ = slint::invoke_from_event_loop(move || {
                     with_app(|app| app.show_message(format!("{}: {err}", tr("Shutdown failed", "Herunterfahren fehlgeschlagen"))));
