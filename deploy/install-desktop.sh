@@ -19,7 +19,12 @@ fi
 apps="$HOME/.local/share/applications"
 icons="$HOME/.local/share/icons/hicolor/scalable/apps"
 mkdir -p "$apps" "$icons"
-install -m 0644 "$here/../assets/klimpa-icon.svg" "$icons/klimpa.svg"
+# The file name contains a hash of the icon: GNOME Shell caches icons by path, so a changed
+# icon only shows up at once under a new name.
+icon_src="$here/../assets/klimpa-icon.svg"
+icon="$icons/klimpa-$(sha256sum "$icon_src" | cut -c1-8).svg"
+rm -f "$icons"/klimpa.svg "$icons"/klimpa-*.svg
+install -m 0644 "$icon_src" "$icon"
 # Absolute icon path: GNOME Shell picks it up at once, without rescanning the icon theme.
 
 # gnome-session-inhibit keeps the screen on and prevents suspend while Klimpa runs,
@@ -35,7 +40,7 @@ Type=Application
 Name=Klimpa
 Comment=Play and learn piano
 Exec=$exec_line
-Icon=$icons/klimpa.svg
+Icon=$icon
 Terminal=false
 Categories=Audio;Music;Education;
 StartupWMClass=klimpa
