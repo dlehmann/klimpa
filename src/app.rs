@@ -47,6 +47,7 @@ enum Confirm {
     DeleteLoop(PathBuf),
     ResetStats,
     DiscardLoop(loop_page::LoopAction),
+    PowerOff,
 }
 
 /// What the sequencer is currently used for.
@@ -348,6 +349,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_set_german_notes, |g| |app: &mut App| app.set_german_notes(g));
     on!(s, on_set_language, |l| |app: &mut App| app.set_language(&l));
     on!(s, on_rescan, | | |app: &mut App| app.rescan());
+    on!(s, on_ask_power_off, | | |app: &mut App| app.ask_confirm(Confirm::PowerOff));
     s.on_quit(|| {
         let _ = slint::quit_event_loop();
     });
@@ -1191,6 +1193,11 @@ impl App {
                 ),
                 tr("Discard", "Verwerfen"),
             ),
+            Confirm::PowerOff => (
+                tr("Shut down?", "Herunterfahren?"),
+                tr("Klimpa saves everything and switches the device off.", "Klimpa speichert alles und schaltet das Gerät aus."),
+                tr("Shut down", "Herunterfahren"),
+            ),
             Confirm::ResetStats => (
                 tr("Reset statistics?", "Statistik zurücksetzen?"),
                 tr("All practice times and counts are deleted.", "Alle Übungszeiten und Zählungen werden gelöscht."),
@@ -1222,8 +1229,30 @@ impl App {
             Some(Confirm::ResetCourse) => self.reset_progress(None),
             Some(Confirm::ResetStats) => self.reset_stats(),
             Some(Confirm::DiscardLoop(action)) => self.loop_run(action),
+            Some(Confirm::PowerOff) => self.power_off(),
             None => {}
         }
+    }
+
+    /// Saves everything and switches the device off (`systemctl poweroff`).
+    fn power_off(&mut self) {
+        self.save_playing_progress();
+        self.flush_stats();
+        self.store.save();
+        self.show_message(tr("Shutting down …", "Wird heruntergefahren …"));
+        std::thread::spawn(|| {
+            let result = std::process::Command::new("systemctl").arg("poweroff").status();
+            let failed = match result {
+                Ok(status) if status.success() => None,
+                Ok(status) => Some(format!("systemctl: {status}")),
+                Err(e) => Some(e.to_string()),
+            };
+            if let Some(err) = failed {
+                let _ = slint::invoke_from_event_loop(move || {
+                    with_app(|app| app.show_message(format!("{}: {err}", tr("Shutdown failed", "Herunterfahren fehlgeschlagen"))));
+                });
+            }
+        });
     }
 
     /// Resets one lesson or (None) the whole open course.

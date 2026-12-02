@@ -214,6 +214,7 @@ export global AppState {
     callback set-language(string);
     callback rescan();
     callback quit();
+    callback ask-power-off();
 }
 
 // The on-screen keyboard wired to AppState.
@@ -2063,6 +2064,7 @@ component SettingsPage inherits VerticalLayout {
         Btn { text: @tr("Rescan media"); icon: Icons.reset; has-icon: true; clicked => { AppState.rescan(); } }
         Btn { kind: 2; text: @tr("Reset statistics"); icon: Icons.stats; has-icon: true; clicked => { AppState.ask-reset-stats(); } }
         Btn { kind: 2; text: @tr("Quit"); clicked => { AppState.quit(); } }
+        Btn { kind: 4; text: @tr("Shut down"); clicked => { AppState.ask-power-off(); } }
     }
     Text { text: "Klimpa " + AppState.version; color: Theme.dim; font-size: 13px; }
 }

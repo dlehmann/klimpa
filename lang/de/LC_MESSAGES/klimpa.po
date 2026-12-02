@@ -349,3 +349,6 @@ msgstr "Ton an"
 
 msgid "up to 12 tracks"
 msgstr "bis zu 12 Spuren"
+
+msgid "Shut down"
+msgstr "Herunterfahren"
