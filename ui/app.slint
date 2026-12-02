@@ -435,10 +435,13 @@ component HomePage inherits VerticalLayout {
     padding-left: 56px;
     padding-right: 56px;
     spacing: 30px;
+    // All cards share one width, whatever their content.
+    property <length> card-width: (self.width - self.padding-left - self.padding-right - 30px) / 2;
     HorizontalLayout {
         spacing: 30px;
         vertical-stretch: 1;
         BigCard {
+            width: root.card-width;
             title: @tr("Play");
             subtitle: AppState.play-stats;
             icon: Icons.piano;
@@ -446,6 +449,7 @@ component HomePage inherits VerticalLayout {
             clicked => { AppState.navigate(Page.play); }
         }
         BigCard {
+            width: root.card-width;
             title: @tr("Learn");
             subtitle: AppState.learn-stats;
             icon: Icons.learn;
@@ -457,6 +461,7 @@ component HomePage inherits VerticalLayout {
         spacing: 30px;
         height: 150px;
         BigCard {
+            width: root.card-width;
             title: @tr("Jam Session");
             subtitle: @tr("Play along with a band");
             icon: Icons.drums;
@@ -465,6 +470,7 @@ component HomePage inherits VerticalLayout {
             clicked => { AppState.navigate(Page.jam); }
         }
         BigCard {
+            width: root.card-width;
             title: @tr("Loop Station");
             subtitle: @tr("Record, layer, export");
             icon: Icons.loop;
@@ -475,8 +481,9 @@ component HomePage inherits VerticalLayout {
     }
     HorizontalLayout {
         spacing: 30px;
+        alignment: start;
         ContinueCard {
-            horizontal-stretch: 1;
+            width: root.card-width;
             caption: @tr("Continue playing");
             title: AppState.has-sound ? AppState.current-sound.title : @tr("Choose a sound");
             subtitle: AppState.current-sound.subtitle;
@@ -488,7 +495,7 @@ component HomePage inherits VerticalLayout {
             clicked => { AppState.navigate(AppState.has-sound ? Page.play : Page.soundfonts); }
         }
         if AppState.has-continue: ContinueCard {
-            horizontal-stretch: 1;
+            width: root.card-width;
             caption: @tr("Continue learning") + " · " + AppState.continue-course;
             title: AppState.continue-title;
             progress: AppState.continue-progress;
