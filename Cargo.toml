@@ -2,6 +2,8 @@
 name = "klimpa"
 version = "0.1.0"
 edition = "2024"
+description = "Touch-friendly piano companion: sound module, video courses, jam session and loop station"
+license = "GPL-3.0-or-later"
 
 [dependencies]
 anyhow = "1.0.105"

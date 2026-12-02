@@ -4,22 +4,32 @@ A touch-friendly piano companion for a Linux tablet such as a Microsoft Surface.
 Connect a digital piano via MIDI and the tablet becomes a sound
 module with video courses, a jam session with band accompaniment and a loop station.
 
+Klimpa ships without media: bring your own SoundFonts and video courses (see
+[Media folder](#media-folder)) and respect their licenses.
+
 - **Play**: pick a SoundFont and an instrument (picture tiles), favorites, live display of the
   played notes on a keyboard and grand staff, chord detection, volume/reverb/chorus,
   transpose and octave shift. The last sound is restored on start.
-- **Jam Session** (in *Play*): choose a common chord progression (Pop I–V–vi–IV, 50s,
-  12-bar blues, jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk,
+- **Jam Session**: choose a common chord progression (Pop I–V–vi–IV, 50s, 12-bar blues,
+  jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk,
   Disco, Bossa Nova, Reggae, Swing, Blues shuffle) with matching drums, an accompaniment
-  instrument and bass. The current and next chord are shown and light up green when you
-  play the right chord.
-- **Learn**: video courses shown like a streaming service. Progress is saved per lesson
-  (resume where you stopped, reset per lesson or per course). Lessons can be marked as
+  instrument and bass, each with its own volume. The current and next chord are shown and
+  light up green when you play the right chord; the on-screen keyboard marks the chord
+  tones.
+- **Learn**: video courses shown like a streaming service, with an optional description per
+  course. Progress is saved per lesson (resume where you stopped, reset per lesson or per
+  course). Lessons can be marked as
   watched by hand, in the list and in the player. While watching you can play along with the
   last selected sound; the played chord is shown. Speed control (keeps the pitch) and A–B
   loop. The controls sit below the video, never on top of it.
-- **Loop Station**: record tracks over a loop of 1, 2, 4 or 8 bars (metronome, one bar
-  count-in, optional quantization), each with its own sound; add drum tracks in the jam
-  styles; mute or delete tracks; save loops and export them as WAV.
+- **Loop Station**: record up to 12 tracks over a loop of 1, 2, 4 or 8 bars (metronome, one
+  bar count-in, optional quantization), each with its own sound and volume, shown as tiles
+  with a note preview; add drum tracks in the jam styles; mute or delete tracks. Saved loops
+  have their own page with preview, sorting and WAV export.
+- **Statistics**: practice time per day (playing and watching lessons), streak, totals,
+  played notes and completed lessons; can be reset in *Setup*.
+- **Setup**: note names, UI language, rescanning media, resetting statistics and shutting
+  the device down.
 - The on-screen keyboard plays several notes at once and you can slide over the keys
   (multi-touch needs the winit backend, i.e. a desktop session).
 - Runs in a desktop session (GNOME, X11/Wayland) or directly on the console (KMS/DRM) and is
@@ -33,9 +43,9 @@ and GStreamer.
 ```
 <media root>/
 ├── soundfonts/
-│   ├── Nice-Steinway-v3.8.sf2
-│   ├── Nice-Steinway-v3.8.jpg        # SoundFont cover (optional)
-│   └── Nice-Steinway-v3.8/           # instrument pictures (optional)
+│   ├── Grand-Piano.sf2
+│   ├── Grand-Piano.jpg               # SoundFont cover (optional)
+│   └── Grand-Piano/                  # instrument pictures (optional)
 │       └── 000-000.jpg               # <bank:03>-<program:03>.jpg
 ├── videos/
 │   └── <course>/                     # one folder per course
@@ -50,8 +60,8 @@ and GStreamer.
 └── state.json                        # written by the app
 ```
 
-- Without a `course.json` lessons are sorted naturally by path ("Teil 2" before
-  "Teil 10"); sub-folders become chapter headings.
+- Without a `course.json` lessons are sorted naturally by path ("Part 2" before
+  "Part 10"); sub-folders become chapter headings.
 - Supported lesson files: videos (mp4, mkv, mov, webm, avi, m4v), audio (mp3, ogg, flac,
   wav, m4a, opus) and images (jpg, png, webp; shown full screen, e.g. sheet music).
 - Missing pictures are replaced by a gradient with a matching icon.
@@ -62,11 +72,11 @@ and GStreamer.
 
 ```json
 {
-  "title": "Piano Komplettkurs",
-  "description": "From the first notes to the stage: songs by ear, technique, chords and more.",
+  "title": "Piano Basics",
+  "description": "First steps at the piano: posture, notes, simple chords and songs.",
   "lessons": [
-    "01 Big Picture/01 Intro.mp4",
-    { "file": "01 Big Picture/02 Summary.mp4", "title": "Summary" }
+    "01 Getting Started/01 Welcome.mp4",
+    { "file": "01 Getting Started/02 posture_final_v2.mp4", "title": "Posture" }
   ]
 }
 ```
@@ -143,16 +153,16 @@ cargo build --release
 
 ## Configuration
 
-| Environment variable         | Default             | Meaning                                  |
-|------------------------------|---------------------|------------------------------------------|
-| `KLIMPA_ROOT`           | current directory   | media root (also first CLI argument)     |
-| `KLIMPA_FULLSCREEN`     | –                   | `1` = start in full screen (`--fullscreen`) |
-| `KLIMPA_STATE`          | `<root>/state.json` | where progress and settings are saved    |
-| `KLIMPA_AUDIO_DEVICE`   | `default`           | ALSA device for FluidSynth               |
-| `KLIMPA_SAMPLE_RATE`    | `48000`             | sample rate                              |
-| `KLIMPA_PERIOD_SIZE`    | `128`               | ALSA period size (lower = less latency)  |
-| `KLIMPA_PERIODS`        | `4`                 | number of ALSA periods                   |
-| `KLIMPA_SNAPSHOT_DIR`   | –                   | dev aid: saves a PNG of every screen and quits |
+| Environment variable  | Default             | Meaning                                        |
+|-----------------------|---------------------|------------------------------------------------|
+| `KLIMPA_ROOT`         | current directory   | media root (also first CLI argument)           |
+| `KLIMPA_FULLSCREEN`   | –                   | `1` = start in full screen (`--fullscreen`)    |
+| `KLIMPA_STATE`        | `<root>/state.json` | where progress and settings are saved          |
+| `KLIMPA_AUDIO_DEVICE` | `default`           | ALSA device for FluidSynth                     |
+| `KLIMPA_SAMPLE_RATE`  | `48000`             | sample rate                                    |
+| `KLIMPA_PERIOD_SIZE`  | `128`               | ALSA period size (lower = less latency)        |
+| `KLIMPA_PERIODS`      | `4`                 | number of ALSA periods                         |
+| `KLIMPA_SNAPSHOT_DIR` | –                   | dev aid: saves a PNG of every screen and quits |
 
 FluidSynth and video sound share the ALSA device. Without PulseAudio/PipeWire use an ALSA
 `dmix` device (or `default` if it already mixes) so both can play at the same time.
@@ -165,3 +175,18 @@ switched in *Setup*.
 UI texts in `.slint` files are English and wrapped in `@tr()`; the German catalog is
 `lang/de/LC_MESSAGES/klimpa.po` and is bundled at build time. Strings built in Rust use
 `i18n::tr(en, de)`.
+
+## License
+
+Klimpa is free software: you can redistribute it and/or modify it under the terms of the
+GNU General Public License as published by the Free Software Foundation, either version 3
+of the License, or (at your option) any later version. See [LICENSE](LICENSE).
+
+Third-party components keep their own licenses, among them
+[Slint](https://slint.dev) (used under GPL-3.0), [FluidSynth](https://www.fluidsynth.org)
+and [GStreamer](https://gstreamer.freedesktop.org) (LGPL-2.1, linked dynamically) and the
+Rust crates listed in `Cargo.lock`.
+
+No SoundFonts, instrument pictures or course videos are part of this repository. The
+helper script `tools/fetch_instrument_images.py` only downloads freely licensed photos from
+Wikimedia Commons and records author and license in `soundfonts/IMAGE_CREDITS.md`.
