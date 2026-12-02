@@ -20,6 +20,7 @@ apps="$HOME/.local/share/applications"
 icons="$HOME/.local/share/icons/hicolor/scalable/apps"
 mkdir -p "$apps" "$icons"
 install -m 0644 "$here/klimpa.svg" "$icons/klimpa.svg"
+# Absolute icon path: GNOME Shell picks it up at once, without rescanning the icon theme.
 
 # gnome-session-inhibit keeps the screen on and prevents suspend while Klimpa runs,
 # e.g. when only the piano is played and the touchscreen is not touched for a while.
@@ -34,7 +35,7 @@ Type=Application
 Name=Klimpa
 Comment=Play and learn piano
 Exec=$exec_line
-Icon=klimpa
+Icon=$icons/klimpa.svg
 Terminal=false
 Categories=Audio;Music;Education;
 StartupWMClass=klimpa
