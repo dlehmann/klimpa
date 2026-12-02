@@ -163,6 +163,25 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
   Listed files that do not exist are skipped with a warning on the console.
 - Progress is stored by file path, so reordering keeps it.
 
+#### Creating a course.json
+
+1. Generate a first version for every course that does not have one yet:
+
+   ```sh
+   python3 tools/make_course_json.py videos/
+   ```
+
+   It lists all lessons in the order the app would show them anyway (natural sort by
+   path) and uses the folder name as title. Existing files are kept; `--force`
+   overwrites them.
+2. Edit `videos/<course>/course.json` in a text editor: move entries into the right
+   order, turn an entry into `{ "file": "…", "title": "…" }` to give it a nicer title and
+   add a `description`. Paths are relative to the course folder and use `/`.
+3. In Klimpa tap *Rescan media* in *Setup* (or restart the app) to load the changes.
+
+The file must be valid JSON in UTF-8. If it cannot be read, Klimpa ignores it, prints
+`ignoring broken …/course.json` on the console and falls back to the natural order.
+
 ### Jam session and loop station sounds
 
 Accompaniment, drums and the metronome come from a General MIDI SoundFont: the app picks the
