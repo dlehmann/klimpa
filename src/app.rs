@@ -411,7 +411,10 @@ impl App {
     fn refresh_status(&self) {
         let midi_name = self.midi.as_ref().and_then(|m| m.connected_name()).map(str::to_string);
         let clock = chrono::Local::now().format("%H:%M").to_string();
+        let (percent, charging) = battery().map_or((-1, false), |(p, c)| (p as i32, c));
         self.with_state(|s| {
+            s.set_battery_percent(percent);
+            s.set_battery_charging(charging);
             s.set_midi_connected(midi_name.is_some());
             s.set_midi_name(midi_name.unwrap_or_default().into());
             s.set_clock(clock.into());
@@ -1528,3 +1531,16 @@ fn staff_notes(notes: &[u8]) -> (Vec<StaffNote>, Vec<i32>) {
     (out, ledger)
 }
 
+/// Charge (percent) and charging state of the first battery, if there is one.
+fn battery() -> Option<(u8, bool)> {
+    let read = |p: &std::path::Path, f: &str| std::fs::read_to_string(p.join(f)).ok().map(|s| s.trim().to_string());
+    std::fs::read_dir("/sys/class/power_supply").ok()?.flatten().find_map(|e| {
+        let dir = e.path();
+        if read(&dir, "type")? != "Battery" {
+            return None;
+        }
+        let percent = read(&dir, "capacity")?.parse::<u8>().ok()?.min(100);
+        let status = read(&dir, "status").unwrap_or_default();
+        Some((percent, status == "Charging" || status == "Full"))
+    })
+}
