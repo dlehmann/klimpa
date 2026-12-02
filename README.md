@@ -145,11 +145,89 @@ cargo build --release
 ./target/release/klimpa --fullscreen /path/to/media/root    # or set KLIMPA_ROOT
 ```
 
-### Desktop app (Surface, GNOME)
+### Desktop app (GNOME)
 
 `deploy/install-desktop.sh` adds Klimpa to the app grid and the dock (and with
 `--autostart` starts it on login). It expects the repository with a release build in
-`~/klimpa` (override with `KLIMPA_DIR`).
+`~/klimpa` (override with `KLIMPA_DIR`). The launcher keeps the screen on and prevents
+suspend while Klimpa runs.
+
+## Reference setup: Surface Pro 7 with Ubuntu
+
+Klimpa is developed for a Microsoft Surface Pro 7 that stands on the music rest of a digital
+piano and works as a dedicated piano appliance: it boots straight into Klimpa in full
+screen and is used by touch only.
+
+| Part        | Used here                                                           |
+|-------------|---------------------------------------------------------------------|
+| Tablet      | Surface Pro 7, touch screen 2736 × 1824                              |
+| System      | Ubuntu 26.04 LTS desktop, GNOME on Wayland                           |
+| Kernel      | [linux-surface](https://github.com/linux-surface/linux-surface) with `iptsd` (touch screen and pen) |
+| Piano       | any digital piano or keyboard with USB-MIDI, on the USB-A port      |
+| Audio       | the tablet's speakers or headphone jack (ALSA `default` via PipeWire) |
+
+### 1. Install Ubuntu
+
+Install the Ubuntu desktop as usual (a USB keyboard or the Type Cover helps during
+installation). Then disable Secure Boot in the Surface UEFI (hold *Volume Up* while
+pressing *Power*), because the linux-surface kernel is not signed by Microsoft.
+Alternatively keep Secure Boot and enroll the linux-surface key with
+`linux-surface-secureboot-mok` (see the comments in `deploy/surface-setup.sh`).
+
+### 2. Surface kernel and build dependencies
+
+```sh
+sudo apt install git
+git clone <repository url> ~/klimpa
+sudo bash ~/klimpa/deploy/surface-setup.sh
+sudo reboot
+```
+
+The script installs all updates, adds the linux-surface repository, installs the Surface
+kernel with `iptsd` for the touch screen and everything needed to build Klimpa. After the
+reboot `uname -r` should end in `-surface` and the touch screen should work with several
+fingers.
+
+### 3. Rust, media and build
+
+```sh
+curl https://sh.rustup.rs -sSf | sh
+cd ~/klimpa
+cargo build --release
+```
+
+Copy your SoundFonts to `~/klimpa/soundfonts/` and your courses to `~/klimpa/videos/`
+(see [Media folder](#media-folder)), e.g. from another computer:
+
+```sh
+rsync -a --partial soundfonts videos <user>@<surface>:~/klimpa/
+```
+
+At least one General MIDI SoundFont with drum kits (bank 128) is needed for the jam
+session and the loop station drums.
+
+### 4. Start Klimpa automatically
+
+```sh
+bash ~/klimpa/deploy/install-desktop.sh --autostart
+```
+
+Then in the GNOME settings:
+
+- *System → Users → Automatic Login*: on, so the tablet starts straight into Klimpa.
+- *Accessibility → Typing → Screen Keyboard*: on, for the few text fields of the desktop.
+
+Klimpa can be closed or the tablet shut down from *Setup* in the app.
+
+### Updating
+
+```sh
+cd ~/klimpa
+git pull
+cargo build --release
+```
+
+Restart Klimpa afterwards (close it in *Setup* and tap the icon in the dock).
 
 ## Configuration
 
