@@ -1,5 +1,7 @@
 //! Metronome of the play page: clicks from the sequencer with an empty pattern.
 
+use std::time::Duration;
+
 use super::{App, SeqMode, with_app};
 use crate::AppState;
 use crate::i18n::tr;
@@ -47,6 +49,13 @@ impl App {
                 s.set_metro_beat(-1);
             }
         });
+    }
+
+    /// Length of a quarter note while the metronome runs.
+    pub(super) fn metro_quarter(&self) -> Option<Duration> {
+        let m = &self.store.state.metronome;
+        let beats = beat_unit(m.beats) as f64 / 4.0;
+        (self.seq_mode == SeqMode::Metronome).then(|| Duration::from_secs_f64(beats * 60.0 / m.bpm as f64))
     }
 
     fn metro_toggle(&mut self) {

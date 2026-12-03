@@ -189,6 +189,29 @@ export struct StaffNote {
     // Further away from the note, next to another accidental.
     accidental-shift: bool,
     shift: bool,
+    // 0 = filled, 1 = half note, 2 = whole note
+    head: int,
+    dot: bool,
+    // The dot is behind the shifted heads of the chord.
+    dot-shift: bool,
+}
+
+// Stem of the notes on one staff, with the flags of short notes.
+export struct ScoreStem {
+    low: int,
+    high: int,
+    up: bool,
+    flags: int,
+}
+
+// How long a note was held: `before` = since an earlier column, `through` = into the next one.
+export struct ScoreBar {
+    step: int,
+    shift: bool,
+    // -1 = still held
+    seconds: float,
+    before: bool,
+    through: bool,
 }
 
 // Notes struck together and the chord symbol above them, split like "F♯" and "m7/A".
@@ -197,6 +220,10 @@ export struct ScoreChord {
     suffix: string,
     notes: [StaffNote],
     ledger: [int],
+    stems: [ScoreStem],
+    bars: [ScoreBar],
+    // Seconds the bars need.
+    span: float,
 }
 
 export component Btn inherits Rectangle {
@@ -712,8 +739,12 @@ export component IconToggle inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// Vertical positions on the grand staff.
+// Positions on the grand staff.
 global StaffGrid {
+    // Length of the bar behind a note, in staff gaps; very long notes are cut off.
+    pure public function bar(seconds: float) -> float {
+        return min(seconds, 4) * 3;
+    }
     // Distance from the top line. Diatonic steps: C0 = 0, middle C = 28. Whole pixels keep the lines equally thick.
     pure public function y(step: int, gap: length) -> length {
         return Math.round(((38 - step) / 2 + (step < 28 ? 2 : 0)) * gap / 1px) * 1px;
@@ -727,6 +758,8 @@ component ScoreNotes inherits Rectangle {
     in property <length> top;
     in property <length> cx;
     in property <color> ink;
+    // Seconds since the notes were struck, for those still held.
+    in property <float> time;
     for s in root.chord.ledger: Rectangle {
         x: root.cx - 1.15 * root.gap;
         y: root.top + StaffGrid.y(s, root.gap);
@@ -734,12 +767,58 @@ component ScoreNotes inherits Rectangle {
         height: root.gap > 20px ? 2px : 1px;
         background: Theme.dim;
     }
+    for b in root.chord.bars: Rectangle {
+        property <length> start: root.cx + (b.shift ? 1.35 * root.gap : 0px);
+        x: b.before ? 0px : self.start;
+        y: root.top + StaffGrid.y(b.step, root.gap) - self.height / 2 + 1px;
+        width: (b.through ? root.width : self.start + StaffGrid.bar(b.seconds < 0 ? root.time : b.seconds) * root.gap) - self.x;
+        height: 0.4 * root.gap;
+        // Bars that run on have no gap between the columns.
+        border-top-left-radius: b.before ? 0px : self.height / 2;
+        border-bottom-left-radius: self.border-top-left-radius;
+        border-top-right-radius: b.through ? 0px : self.height / 2;
+        border-bottom-right-radius: self.border-top-right-radius;
+        background: root.ink.with-alpha(0.45);
+    }
+    for s in root.chord.stems: Rectangle {
+        property <length> high: root.top + StaffGrid.y(s.high, root.gap) + 1px;
+        property <length> low: root.top + StaffGrid.y(s.low, root.gap) + 1px;
+        x: root.cx + (s.up ? 0.66 * root.gap - self.width : -0.66 * root.gap);
+        // Stems of high notes are shorter to stay below the chord symbols.
+        y: s.up ? min(self.high - 2 * root.gap, max(self.high - 3.5 * root.gap, root.top - 2 * root.gap))
+            : self.high + 0.15 * root.gap;
+        width: max(1.5px, 0.13 * root.gap);
+        height: s.up ? self.low - 0.15 * root.gap - self.y : self.low - self.high + 3.35 * root.gap;
+        background: root.ink;
+        for i in s.flags: Image {
+            x: 0;
+            y: s.up ? i * 0.85 * root.gap : parent.height - self.height - i * 0.85 * root.gap;
+            width: 1.05 * root.gap;
+            height: 2.5 * root.gap;
+            source: s.up ? Icons.flag-up : Icons.flag-down;
+            colorize: root.ink;
+        }
+    }
     for n in root.chord.notes: Rectangle {
         x: root.cx + (n.shift ? 1.35 * root.gap : 0px) - self.width / 2;
         y: root.top + StaffGrid.y(n.step, root.gap) - self.height / 2 + 1px;
         width: 1.45 * root.gap;
         height: 1.1 * root.gap;
-        Image { width: 100%; height: 100%; source: Icons.notehead; colorize: root.ink; }
+        Image {
+            width: 100%;
+            height: 100%;
+            source: n.head == 2 ? Icons.notehead-whole : n.head == 1 ? Icons.notehead-half : Icons.notehead;
+            colorize: root.ink;
+        }
+        // Next to the line, never on it.
+        if n.dot: Rectangle {
+            x: (n.dot-shift ? 3.1 : 1.75) * root.gap;
+            y: parent.height / 2 - self.height / 2 - (Math.mod(n.step, 2) == 0 ? 0.5 * root.gap : 0px);
+            width: 0.4 * root.gap;
+            height: self.width;
+            border-radius: self.width / 2;
+            background: root.ink;
+        }
         if n.accidental != 0: Text {
             x: ((n.shift ? -2.7 : -1.35) - (n.accidental-shift ? 0.85 : 0)) * root.gap;
             y: (parent.height - self.height) / 2;
@@ -780,6 +859,8 @@ export component ScoreView inherits Rectangle {
     in property <bool> empty;
     // The current notes are still held.
     in property <bool> held;
+    // Seconds since the current notes were struck.
+    in property <float> time;
     in property <string> placeholder;
     out property <length> now-x: Math.round(self.width * 0.66 / 1px) * 1px;
     property <length> gap: self.height / 27.5;
@@ -829,7 +910,8 @@ export component ScoreView inherits Rectangle {
         width: self.preferred-width;
         height: root.height;
         for c in root.past: Rectangle {
-            width: c.root == "" ? 3.2 * root.gap : max(5.6 * root.gap, symbol.width + 1.4 * root.gap);
+            width: max((2.4 + StaffGrid.bar(c.span)) * root.gap,
+                c.root == "" ? (c.stems.length > 0 ? 4 : 3.2) * root.gap : max(5.6 * root.gap, symbol.width + 1.4 * root.gap));
             // Columns that would touch the clefs are hidden.
             visible: columns.x + self.x > 5 * root.gap;
             symbol := ChordSymbol {
@@ -868,6 +950,7 @@ export component ScoreView inherits Rectangle {
         top: root.top;
         cx: 2.6 * root.gap;
         ink: root.held ? Theme.accent : Theme.text;
+        time: root.time;
     }
 }
 

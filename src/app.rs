@@ -28,8 +28,8 @@ use crate::seq::Sequencer;
 use crate::state::{LessonProgress, SoundRef, Store};
 use crate::synth::{AudioConfig, Synth};
 use crate::video::Player;
-use crate::score::{Score, Written};
-use crate::{AppState, AppWindow, LessonRow, Page, PianoKey, ScoreChord, StaffNote, Tile, chord};
+use crate::score::{Score, Written, staff_of};
+use crate::{AppState, AppWindow, LessonRow, Page, PianoKey, ScoreBar, ScoreChord, ScoreStem, StaffNote, Tile, chord};
 
 pub use keyboard::winit_event;
 
@@ -104,6 +104,9 @@ struct App {
     /// What was played on the play page and the columns before the current one.
     score: Score,
     score_model: Rc<VecModel<ScoreChord>>,
+    /// What `score_model` and the current column show.
+    score_past: Vec<Written>,
+    score_now: Option<Written>,
     midi_poll_tick: u32,
     /// On-screen keyboard touch handling.
     kb: keyboard::ScreenKeyboard,
@@ -179,6 +182,8 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         key_rows,
         score: Score::default(),
         score_model: Rc::default(),
+        score_past: Vec::new(),
+        score_now: None,
         midi_poll_tick: 0,
         kb: keyboard::ScreenKeyboard::new(LOWEST_KEY, HIGHEST_KEY),
         sound_return: None,
@@ -263,15 +268,22 @@ fn start_snapshot_tour(dir: PathBuf) {
                 2 => { app.open_soundfont(0); "03-instruments" }
                 3 => {
                     app.navigate(Page::Play, true);
-                    let start = Instant::now();
-                    let song: [&[u8]; 8] = [
-                        &[42, 64, 69, 72], &[47, 63, 66, 69], &[40, 64, 67, 71], &[76], &[74],
-                        &[45, 64, 67, 72], &[50, 66, 69, 72], &[43, 66, 71, 74],
+                    // With the metronome first, then without: (start, end) in ms.
+                    let quarter = Some(Duration::from_millis(500));
+                    let song: [(u64, u64, &[u8], Option<Duration>); 11] = [
+                        (0, 2000, &[45, 64, 69, 72], quarter), (2000, 2500, &[76], quarter),
+                        (2500, 2750, &[74], quarter), (2750, 3000, &[71], quarter),
+                        (3000, 3125, &[60], quarter), (3125, 3500, &[65], quarter),
+                        (3500, 5000, &[50, 66, 69, 72, 74], quarter), (5000, 6000, &[43, 71], quarter),
+                        (6000, 6400, &[48, 64, 67], None), (6500, 6800, &[48, 72], None), (7000, 8000, &[48, 74], None),
                     ];
-                    for (i, notes) in song.iter().enumerate() {
-                        let new_column = app.score.update(notes, start + Duration::from_secs(i as u64));
+                    let start = Instant::now() - Duration::from_millis(8500);
+                    for (i, &(from, to, notes, quarter)) in song.iter().enumerate() {
+                        let new_column = app.score.update(notes, start + Duration::from_millis(from), quarter);
                         app.refresh_score(new_column);
-                        app.score.skip(&[]);
+                        // The bass of the last columns is held.
+                        let held: &[u8] = if (8..10).contains(&i) { &[48] } else { &[] };
+                        app.score.update(held, start + Duration::from_millis(to), quarter);
                     }
                     if let Some(midi) = &app.midi {
                         let mut k = midi.keys.lock().unwrap();
@@ -605,7 +617,10 @@ impl App {
                 self.refresh_favorites();
             }
             Page::Instruments => self.refresh_instruments(),
-            Page::Play => self.refresh_favorites(),
+            Page::Play => {
+                self.refresh_favorites();
+                self.clear_score();
+            }
             Page::Courses => self.refresh_courses(),
             Page::Course => self.refresh_course(),
             Page::Jam => self.jam_opened(),
@@ -1003,7 +1018,7 @@ impl App {
 
         let chord = chord::detect(&sounding, german).unwrap_or_default();
         if self.current_page() == Page::Play {
-            let new_column = self.score.update(&sounding, Instant::now());
+            let new_column = self.score.update(&sounding, Instant::now(), self.metro_quarter());
             self.refresh_score(new_column);
         } else {
             self.score.skip(&sounding);
@@ -1020,28 +1035,57 @@ impl App {
     }
 
     /// Shows the current column; when it is new, the one before it moves to the past.
-    fn refresh_score(&self, new_column: bool) {
+    fn refresh_score(&mut self, new_column: bool) {
         let german = self.store.state.german_note_names;
+        let now = Instant::now();
+        let past = self.score.past(german, now);
         if new_column {
-            let past = self.score.past(german);
             if let Some(last) = past.last() {
                 self.score_model.push(score_chord(last));
+                self.score_past.push(last.clone());
             }
-            while self.score_model.row_count() > past.len() {
+            while self.score_past.len() > past.len() {
                 self.score_model.remove(0);
+                self.score_past.remove(0);
             }
         }
-        let current = self.score.current(german);
+        // Notes of earlier columns may have been released only now.
+        for (i, (old, new)) in self.score_past.iter_mut().zip(past).enumerate() {
+            if *old != new {
+                self.score_model.set_row_data(i, score_chord(&new));
+                *old = new;
+            }
+        }
+        let current = self.score.current(german, now);
+        let changed = current != self.score_now;
         self.with_state(|s| {
-            s.set_score_empty(current.is_none());
-            s.set_score_now(current.as_ref().map(score_chord).unwrap_or_default());
+            s.set_score_time(self.score.elapsed(now));
+            if changed {
+                s.set_score_empty(current.is_none());
+                s.set_score_now(current.as_ref().map(score_chord).unwrap_or_default());
+            }
         });
+        self.score_now = current;
+    }
+
+    /// Lets the bars of the held notes grow.
+    fn tick_score(&mut self) {
+        if self.score.held() && self.current_page() == Page::Play {
+            self.refresh_score(false);
+        }
+    }
+
+    /// Starts with an empty staff.
+    fn clear_score(&mut self) {
+        self.score.clear();
+        self.score_model.clear();
+        self.score_past.clear();
+        self.refresh_score(false);
     }
 
     /// Writes all names again after the naming of the notes changed.
-    fn refresh_score_names(&self) {
+    fn refresh_score_names(&mut self) {
         let german = self.store.state.german_note_names;
-        self.score_model.set_vec(self.score.past(german).iter().map(score_chord).collect::<Vec<_>>());
         self.with_state(|s| s.set_note_names(model((0..12).map(|n| chord::note_name(n, german).into()).collect())));
         self.refresh_score(false);
     }
@@ -1801,8 +1845,43 @@ impl App {
 
 fn score_chord(column: &Written) -> ScoreChord {
     let (root, suffix) = chord::split_symbol(&column.symbol);
-    let (notes, ledger) = staff_notes(column.notes);
-    ScoreChord { root: root.into(), suffix: suffix.into(), notes: model(notes), ledger: model(ledger) }
+    let (mut notes, ledger) = staff_notes(&column.notes);
+    let bars = column.bars.iter().map(|b| ScoreBar {
+        step: staff_notes(&[b.note]).0[0].step,
+        shift: !b.before && column.notes.iter().position(|&n| n == b.note).is_some_and(|i| notes[i].shift),
+        seconds: b.seconds.unwrap_or(-1.0),
+        before: b.before,
+        through: b.through,
+    });
+    let bars = model(bars.collect());
+    let mut stems = Vec::new();
+    for (staff, value) in column.values.iter().enumerate() {
+        let Some(value) = *value else { continue };
+        let mut group: Vec<&mut StaffNote> =
+            notes.iter_mut().zip(&column.notes).filter(|(_, n)| staff_of(**n) == staff).map(|(s, _)| s).collect();
+        let shifted = group.iter().any(|n| n.shift);
+        for note in &mut group {
+            note.dot_shift = shifted && !note.shift;
+            note.head = match value { 16 => 2, 8 | 12 => 1, _ => 0 };
+            note.dot = matches!(value, 3 | 6 | 12);
+        }
+        let (Some(low), Some(high)) = (group.first().map(|n| n.step), group.last().map(|n| n.step)) else { continue };
+        if value < 16 {
+            // Away from the middle line; heads next to each other need the stem between them.
+            let middle = [22, 34][staff];
+            let up = middle - low > high - middle || shifted;
+            stems.push(ScoreStem { low, high, up, flags: match value { 1 => 2, 2 | 3 => 1, _ => 0 } });
+        }
+    }
+    ScoreChord {
+        root: root.into(),
+        suffix: suffix.into(),
+        notes: model(notes),
+        ledger: model(ledger),
+        stems: model(stems),
+        bars,
+        span: column.span,
+    }
 }
 
 /// Staff positions for the given notes (spelling matches the chord names).
@@ -1819,7 +1898,8 @@ fn staff_notes(notes: &[u8]) -> (Vec<StaffNote>, Vec<i32>) {
     for &n in notes {
         let (letter, accidental) = SPELLING[(n % 12) as usize];
         let step = (n as i32 / 12 - 1) * 7 + letter;
-        let shift = prev_step.is_some_and(|p| step - p <= 1) && !prev_shift;
+        // Middle C and the B below it are on different staves.
+        let shift = prev_step.is_some_and(|p| step - p <= 1 && (p < 28) == (step < 28)) && !prev_shift;
         prev_step = Some(step);
         prev_shift = shift;
         // Accidentals close to each other would overlap.
@@ -1827,7 +1907,7 @@ fn staff_notes(notes: &[u8]) -> (Vec<StaffNote>, Vec<i32>) {
         if accidental != 0 && !accidental_shift {
             prev_accidental = Some(step);
         }
-        out.push(StaffNote { step, accidental, accidental_shift, shift });
+        out.push(StaffNote { step, accidental, accidental_shift, shift, ..Default::default() });
 
         if step == 28 {
             ledger.push(28);

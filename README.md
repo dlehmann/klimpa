@@ -25,7 +25,9 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 - **Play**: pick a SoundFont and an instrument (picture tiles), favorites (shown above the SoundFonts, the star removes one), live display of the
   played notes on a keyboard, chord detection, volume/reverb/chorus. A grand staff writes
   down what you play: the current chord in big letters, the previous ones with their names
-  next to it.
+  next to it. While the metronome
+  runs, the notes get their values (whole to sixteenth notes); without it, bars show how
+  long they were held. The staff starts empty every time the page is opened.
   The last sound is restored on start. A metronome (30–240 BPM,
   2/4, 3/4, 4/4 or 6/8, own volume) can be switched on, and everything you play can be
   recorded, played back and saved as MIDI or WAV (see *Recordings*); with the metronome on

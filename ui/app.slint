@@ -3,12 +3,12 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import {
-    Tile, LessonRow, PianoKey, StaffNote, ScoreChord, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark, Btn, ProgressBar, Cover, Badge, StarButton,
+    Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark, Btn, ProgressBar, Cover, Badge, StarButton,
     TileCard, TileGrid, ChipStrip, TouchSlider, PianoKeyboard, ScoreView, SectionLabel, IconToggle,
     TouchField, TextFocus, ToggleSwitch, SegmentedControl, TabButton,
 } from "widgets.slint";
 
-export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreChord, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
+export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
 
 export enum Page { home, soundfonts, instruments, play, courses, course, player, settings, jam, looper, stats, loops, trainer, scales, rhythm, recordings }
 
@@ -44,6 +44,8 @@ export global AppState {
     in property <ScoreChord> score-now;
     in property <bool> score-empty: true;
     in property <bool> score-held;
+    // Seconds since the current notes were struck.
+    in property <float> score-time;
     // C to B in the chosen naming.
     in property <[string]> note-names;
     in property <bool> sustain;
@@ -1223,6 +1225,7 @@ component PlayPage inherits VerticalLayout {
             now: AppState.score-now;
             empty: AppState.score-empty;
             held: AppState.score-held;
+            time: AppState.score-time;
             placeholder: @tr("Play something …");
         }
         if root.sounds-open: SoundPanel {

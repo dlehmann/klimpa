@@ -96,6 +96,7 @@ impl App {
         }
         self.rec_tick();
         self.tick_scales();
+        self.tick_score();
     }
 
     pub(super) fn loop_opened(&mut self) {
