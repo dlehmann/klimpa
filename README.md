@@ -33,7 +33,7 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   tones. Recording captures your playing together with the accompaniment (starting it if
   needed) and exports it as MIDI (one track per part) or WAV.
 - **Learn**: video courses shown like a streaming service, with an optional description per
-  course. Progress is saved per lesson (resume where you stopped, reset per lesson or per
+  course, split into *Courses* and song *Tutorials* (set per folder in `course.json`). Progress is saved per lesson (resume where you stopped, reset per lesson or per
   course). Lessons can be marked as watched by hand, in the list and in the player. While
   watching you can play along with the last selected sound; the played chord is shown.
   Speed control (keeps the pitch) and A–B loop. The controls sit below the video, never on
@@ -167,6 +167,7 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 {
   "title": "Piano Basics",
   "description": "First steps at the piano: posture, notes, simple chords and songs.",
+  "type": "course",
   "lessons": [
     "01 Getting Started/01 Welcome.mp4",
     { "file": "01 Getting Started/02 posture_final_v2.mp4", "title": "Posture" }
@@ -176,6 +177,8 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 
 - `title` (optional) replaces the folder name as course title.
 - `description` (optional) is shown on the course page below the title.
+- `type` (optional) is `"course"` or `"tutorial"` and decides whether the folder appears
+  under *Courses* or *Tutorials* on the Learn page. Without it the folder is a course.
 - `lessons` lists files relative to the course folder in the order they are shown; an entry
   is a path or an object with `file` and an optional display `title`.
 - Files that are not listed are appended in natural order, so new files never disappear.
@@ -194,8 +197,8 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
    path) and uses the folder name as title. Existing files are kept; `--force`
    overwrites them.
 2. Edit `videos/<course>/course.json` in a text editor: move entries into the right
-   order, turn an entry into `{ "file": "…", "title": "…" }` to give it a nicer title and
-   add a `description`. Paths are relative to the course folder and use `/`.
+   order, turn an entry into `{ "file": "…", "title": "…" }` to give it a nicer title,
+   add a `description` and set `type` to `"tutorial"` for song tutorials. Paths are relative to the course folder and use `/`.
 3. In Klimpa tap *Rescan media* in *Setup* (or restart the app) to load the changes.
 
 The file must be valid JSON in UTF-8. If it cannot be read, Klimpa ignores it, prints

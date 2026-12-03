@@ -58,6 +58,7 @@ def main():
         data = {
             "title": course_dir.name,
             "description": "",
+            "type": "course",
             "lessons": [p.relative_to(course_dir).as_posix() for p in lessons],
         }
         target.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")

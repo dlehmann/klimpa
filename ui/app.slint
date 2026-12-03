@@ -49,8 +49,11 @@ export global AppState {
     in property <int> transpose;
     in property <int> octave;
 
-    // Learn
+    // Learn: folders with "type": "tutorial" in course.json go to `tutorials`.
     in property <[Tile]> courses;
+    in property <[Tile]> tutorials;
+    // 0 = courses, 1 = tutorials
+    in-out property <int> learn-tab: 0;
     in property <Tile> course;
     in property <string> course-stats;
     in property <string> course-description;
@@ -1100,6 +1103,7 @@ component PlayPage inherits VerticalLayout {
 // ---------------------------------------------------------------- Learn
 
 component CoursesPage inherits VerticalLayout {
+    property <[Tile]> shown: AppState.learn-tab == 0 ? AppState.courses : AppState.tutorials;
     if AppState.has-continue: Rectangle {
         height: 270px;
         Cover {
@@ -1176,17 +1180,29 @@ component CoursesPage inherits VerticalLayout {
             }
             TouchArea { clicked => { AppState.navigate(Page.trainer); } }
         }
-        SectionLabel { text: @tr("MY COURSES"); }
-        if AppState.courses.length == 0: Text {
-            text: @tr("No courses found. Put one folder per course into the videos folder.");
+        ChoiceRow {
+            items: [
+                { title: @tr("Courses") + "  " + AppState.courses.length, active: AppState.learn-tab == 0 },
+                { title: @tr("Tutorials") + "  " + AppState.tutorials.length, active: AppState.learn-tab == 1 },
+            ];
+            clicked(i) => {
+                AppState.learn-tab = i;
+                grid.content-y = 0;
+            }
+        }
+        if root.shown.length == 0: Text {
+            text: AppState.learn-tab == 0
+                ? @tr("No courses found. Put one folder per course into the videos folder.")
+                : @tr("No tutorials found. Mark a folder with \"type\": \"tutorial\" in its course.json.");
             color: Theme.dim;
         }
-        TileGrid {
+        grid := TileGrid {
             vertical-stretch: 1;
-            tiles: AppState.courses;
+            tiles: root.shown;
             columns: 5;
             cover-height: 110px;
-            clicked(i) => { AppState.open-course(i); }
+            // Tile ids are indices into all courses, independent of the tab.
+            clicked(i) => { AppState.open-course(root.shown[i].id); }
         }
     }
 }

@@ -60,9 +60,6 @@ msgstr "Lernen"
 msgid "MIDI keyboard"
 msgstr "MIDI-Keyboard"
 
-msgid "MY COURSES"
-msgstr "MEINE KURSE"
-
 msgid "Media folder"
 msgstr "Medienordner"
 
@@ -460,3 +457,12 @@ msgstr "AUFNAHME"
 
 msgid "Press and play"
 msgstr "Drücken und losspielen"
+
+msgid "Courses"
+msgstr "Kurse"
+
+msgid "Tutorials"
+msgstr "Tutorials"
+
+msgid "No tutorials found. Mark a folder with \"type\": \"tutorial\" in its course.json."
+msgstr "Keine Tutorials gefunden. Kennzeichne einen Ordner mit \"type\": \"tutorial\" in seiner course.json."

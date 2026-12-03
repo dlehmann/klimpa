@@ -72,10 +72,34 @@ pub struct Lesson {
     pub thumb: Option<PathBuf>,
 }
 
+/// What a folder below `videos/` is: a structured course or a song tutorial.
+/// Set with `"type"` in `course.json`; folders without it are courses.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum CourseType {
+    #[default]
+    Course,
+    Tutorial,
+}
+
+impl CourseType {
+    /// Parses the `"type"` value of `course.json`; unknown values fall back to a course.
+    fn parse(value: &str) -> CourseType {
+        match value.trim().to_ascii_lowercase().as_str() {
+            "tutorial" => CourseType::Tutorial,
+            "course" => CourseType::Course,
+            other => {
+                eprintln!("unknown course type '{other}', using 'course'");
+                CourseType::Course
+            }
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub struct Course {
     pub title: String,
     pub description: String,
+    pub kind: CourseType,
     pub image: Option<PathBuf>,
     pub lessons: Vec<Lesson>,
 }
@@ -177,7 +201,7 @@ fn scan_soundfonts(dir: &Path) -> Vec<Soundfont> {
 /// `course.json`: optional course title and the lesson order.
 ///
 /// ```json
-/// { "title": "My course", "lessons": ["01 Intro.mp4", { "file": "Part 2/Song.mp4", "title": "Song" }] }
+/// { "title": "My course", "type": "course", "lessons": ["01 Intro.mp4", { "file": "Part 2/Song.mp4", "title": "Song" }] }
 /// ```
 /// Paths are relative to the course folder. Lessons that are not listed are appended
 /// in natural order, so new files never disappear.
@@ -187,6 +211,9 @@ pub struct CourseFile {
     pub title: Option<String>,
     /// Short course description shown on the course page.
     pub description: Option<String>,
+    /// `"course"` (default) or `"tutorial"`; decides the section on the Learn page.
+    #[serde(rename = "type")]
+    pub kind: Option<String>,
     pub lessons: Vec<CourseEntry>,
 }
 
@@ -264,8 +291,10 @@ fn scan_courses(dir: &Path) -> Vec<Course> {
                 lessons = apply_course_file(&course_dir, cf, lessons);
             }
             let description = course_file.as_ref().and_then(|cf| cf.description.clone()).unwrap_or_default();
+            let kind = course_file.as_ref().and_then(|cf| cf.kind.as_deref()).map(CourseType::parse).unwrap_or_default();
             Course {
                 description,
+                kind,
                 title: course_file
                     .and_then(|cf| cf.title)
                     .unwrap_or_else(|| course_dir.file_name().unwrap_or_default().to_string_lossy().into_owned()),
@@ -455,6 +484,18 @@ mod tests {
         let out = apply_course_file(dir, &cf, lessons);
         let titles: Vec<&str> = out.iter().map(|l| l.title.as_str()).collect();
         assert_eq!(titles, ["C", "d.mp4", "a.mp4"]);
+    }
+
+    #[test]
+    fn course_type() {
+        let parse = |json: &str| {
+            let cf: CourseFile = serde_json::from_str(json).unwrap();
+            cf.kind.as_deref().map(CourseType::parse).unwrap_or_default()
+        };
+        assert_eq!(parse(r#"{"lessons": []}"#), CourseType::Course);
+        assert_eq!(parse(r#"{"type": "course"}"#), CourseType::Course);
+        assert_eq!(parse(r#"{"type": "Tutorial"}"#), CourseType::Tutorial);
+        assert_eq!(parse(r#"{"type": "something"}"#), CourseType::Course);
     }
 
     #[test]

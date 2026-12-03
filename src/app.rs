@@ -18,7 +18,7 @@ use std::time::{Duration, Instant};
 use slint::{ComponentHandle, Image, Model, ModelRc, SharedString, Timer, TimerMode, VecModel};
 
 use crate::i18n::{self, tr};
-use crate::library::{self, LessonKind, Library};
+use crate::library::{self, CourseType, LessonKind, Library};
 use crate::midi::Midi;
 use crate::seq::Sequencer;
 use crate::state::{LessonProgress, SoundRef, Store};
@@ -989,7 +989,8 @@ impl App {
     }
 
     fn refresh_courses(&mut self) {
-        let tiles: Vec<Tile> = self
+        // Tile ids are indices into `lib.courses`, so both sections open the right course.
+        let tiles: Vec<(CourseType, Tile)> = self
             .lib
             .courses
             .iter()
@@ -997,7 +998,7 @@ impl App {
             .map(|(i, c)| {
                 let (progress, done) = self.course_progress(i);
                 let (image, has_image) = image_or_default(&c.image);
-                Tile {
+                let tile = Tile {
                     id: i as i32,
                     title: c.title.clone().into(),
                     subtitle: format!("{done}/{} {}", c.lessons.len(), tr("lessons", "Lektionen")).into(),
@@ -1009,23 +1010,31 @@ impl App {
                     show_progress: true,
                     badge: if done == c.lessons.len() { tr("✓ DONE", "✓ FERTIG").into() } else { SharedString::new() },
                     ..Default::default()
-                }
+                };
+                (c.kind, tile)
             })
             .collect();
+        let section = |kind: CourseType| -> Vec<Tile> {
+            tiles.iter().filter(|(k, _)| *k == kind).map(|(_, t)| t.clone()).collect()
+        };
+        let (courses, tutorials) = (section(CourseType::Course), section(CourseType::Tutorial));
         let lesson_count: usize = self.lib.courses.iter().map(|c| c.lessons.len()).sum();
         let done_count: usize = (0..self.lib.courses.len()).map(|i| self.course_progress(i).1).sum();
         let percent = if lesson_count > 0 { done_count * 100 / lesson_count } else { 0 };
         let stats = format!(
-            "{} {} · {} {} · {} % {}",
-            self.lib.courses.len(),
+            "{} {} · {} {} · {} {} · {} % {}",
+            courses.len(),
             tr("courses", "Kurse"),
+            tutorials.len(),
+            tr("tutorials", "Tutorials"),
             lesson_count,
             tr("lessons", "Lektionen"),
             percent,
             tr("completed", "abgeschlossen")
         );
         self.with_state(|s| {
-            s.set_courses(model(tiles));
+            s.set_courses(model(courses));
+            s.set_tutorials(model(tutorials));
             s.set_learn_stats(stats.into());
         });
         self.refresh_continue();
