@@ -33,8 +33,8 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   tones. Recording captures your playing together with the accompaniment (starting it if
   needed) and exports it as MIDI (one track per part) or WAV.
 - **Learn**: video courses shown like a streaming service, with an optional description per
-  course, split into *Courses* and song *Tutorials* (set per folder in `course.json`). Progress is saved per lesson (resume where you stopped, reset per lesson or per
-  course). Lessons can be marked as watched by hand, in the list and in the player. While
+  course, split into *Courses* and song *Tutorials* (set per folder in `course.json`). Progress is saved per lesson (resume where you stopped, reset per lesson, per
+  course or for everything in *Setup*). Lessons can be marked as watched by hand, in the list and in the player. While
   watching you can play along with the last selected sound; the played chord is shown.
   Speed control (keeps the pitch) and A–B loop. The controls sit below the video, never on
   top of it.
@@ -52,7 +52,7 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   matching chord progression can be started in the jam session.
 - **Statistics**: practice time per day (playing and watching lessons), streak, totals,
   played notes and completed lessons; can be reset in *Setup*.
-- **Setup**: note names, UI language, rescanning media, resetting statistics and shutting
+- **Setup**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
   the device down.
 - The on-screen keyboard plays several notes at once and you can slide over the keys
   (multi-touch needs the winit backend, i.e. a desktop session).

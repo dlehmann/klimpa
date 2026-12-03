@@ -248,6 +248,7 @@ export global AppState {
     callback jam-toggle-drums();
     callback jam-set-volume(int, float);
     callback ask-reset-stats();
+    callback ask-reset-all-progress();
     callback jam-change-bpm(int);
     callback jam-toggle();
 
@@ -2840,6 +2841,7 @@ component SettingsPage inherits VerticalLayout {
         alignment: start;
         Btn { text: @tr("Rescan media"); icon: Icons.reset; has-icon: true; clicked => { AppState.rescan(); } }
         Btn { kind: 2; text: @tr("Reset statistics"); icon: Icons.stats; has-icon: true; clicked => { AppState.ask-reset-stats(); } }
+        Btn { kind: 2; text: @tr("Reset learning progress"); icon: Icons.learn; has-icon: true; clicked => { AppState.ask-reset-all-progress(); } }
         Btn { kind: 2; text: @tr("Quit"); clicked => { AppState.quit(); } }
         Btn { kind: 4; text: @tr("Shut down"); clicked => { AppState.ask-power-off(); } }
     }

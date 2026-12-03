@@ -47,6 +47,8 @@ fn with_app<R>(f: impl FnOnce(&mut App) -> R) -> Option<R> {
 enum Confirm {
     ResetLesson(usize),
     ResetCourse,
+    /// Progress of every course and tutorial.
+    ResetAllProgress,
     DeleteLoop(PathBuf),
     ResetStats,
     DiscardLoop(loop_page::LoopAction),
@@ -353,6 +355,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_ask_reset_course, | | |app: &mut App| app.ask_confirm(Confirm::ResetCourse));
     on!(s, on_toggle_lesson_done, |i| |app: &mut App| app.toggle_lesson_done(i as usize));
     on!(s, on_ask_reset_stats, | | |app: &mut App| app.ask_confirm(Confirm::ResetStats));
+    on!(s, on_ask_reset_all_progress, | | |app: &mut App| app.ask_confirm(Confirm::ResetAllProgress));
     on!(s, on_confirm_ok, | | |app: &mut App| app.confirm_ok());
     on!(s, on_confirm_cancel, | | |app: &mut App| app.cancel_confirm());
     on!(s, on_player_toggle, | | |app: &mut App| app.player_toggle());
@@ -1237,6 +1240,22 @@ impl App {
                     tr("Reset", "Zurücksetzen"),
                 )
             }
+            Confirm::ResetAllProgress => {
+                let count = |kind: CourseType| self.lib.courses.iter().filter(|c| c.kind == kind).count();
+                (
+                    tr("Reset learning progress?", "Lernfortschritt zurücksetzen?"),
+                    format!(
+                        "{} {} {} {} {} {}",
+                        tr("All", "Alle"),
+                        count(CourseType::Course),
+                        tr("courses and", "Kurse und"),
+                        count(CourseType::Tutorial),
+                        tr("tutorials start over:", "Tutorials beginnen von vorn:"),
+                        tr("every lesson counts as not watched.", "Jede Lektion gilt wieder als nicht gesehen.")
+                    ),
+                    tr("Reset", "Zurücksetzen"),
+                )
+            }
             Confirm::DeleteLoop(path) => (
                 tr("Delete loop?", "Loop löschen?"),
                 format!("„{}“", path.file_stem().unwrap_or_default().to_string_lossy()),
@@ -1267,7 +1286,10 @@ impl App {
                 tr("Reset", "Zurücksetzen"),
             ),
         };
-        let delete = matches!(target, Confirm::DeleteLoop(_) | Confirm::ResetStats | Confirm::DiscardLoop(_));
+        let delete = matches!(
+            target,
+            Confirm::DeleteLoop(_) | Confirm::ResetStats | Confirm::ResetAllProgress | Confirm::DiscardLoop(_)
+        );
         self.confirm = Some(target);
         self.release_screen_keys();
         self.with_state(|s| {
@@ -1290,6 +1312,7 @@ impl App {
             Some(Confirm::DeleteLoop(path)) => self.loop_delete_file(&path),
             Some(Confirm::ResetLesson(l)) => self.reset_progress(Some(l)),
             Some(Confirm::ResetCourse) => self.reset_progress(None),
+            Some(Confirm::ResetAllProgress) => self.reset_all_progress(),
             Some(Confirm::ResetStats) => self.reset_stats(),
             Some(Confirm::DiscardLoop(action)) => self.loop_run(action),
             Some(Confirm::DiscardTake) => self.rec_discard(),
@@ -1338,6 +1361,16 @@ impl App {
         self.store.save();
         self.refresh_course();
         self.refresh_courses();
+    }
+
+    /// Forgets the progress of every lesson in all courses and tutorials.
+    fn reset_all_progress(&mut self) {
+        self.store.state.progress.clear();
+        self.store.state.last_lesson = None;
+        self.store.save();
+        self.refresh_course();
+        self.refresh_courses();
+        self.show_message(tr("Learning progress reset", "Lernfortschritt zurückgesetzt"));
     }
 
     /// Marks a lesson of the open course as watched, or unmarks it.

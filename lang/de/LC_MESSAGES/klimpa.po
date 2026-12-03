@@ -472,3 +472,6 @@ msgstr "Alle Kurse"
 
 msgid "All tutorials"
 msgstr "Alle Tutorials"
+
+msgid "Reset learning progress"
+msgstr "Lernfortschritt zurücksetzen"
