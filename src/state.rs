@@ -26,13 +26,11 @@ pub struct Mixer {
     pub volume: f32,
     pub reverb: f32,
     pub chorus: f32,
-    pub transpose: i32,
-    pub octave: i32,
 }
 
 impl Default for Mixer {
     fn default() -> Self {
-        Mixer { volume: 70.0, reverb: 30.0, chorus: 0.0, transpose: 0, octave: 0 }
+        Mixer { volume: 70.0, reverb: 30.0, chorus: 0.0 }
     }
 }
 
@@ -51,11 +49,13 @@ pub struct JamSettings {
     pub bpm: u32,
     /// Channel volumes (0-100) of chords, bass and drums.
     pub volumes: [f32; 3],
+    /// Scale shown on the keyboard for improvising (index into `jam::IMPRO_SCALES`).
+    pub scale: usize,
 }
 
 impl Default for JamSettings {
     fn default() -> Self {
-        JamSettings { progression: 0, key: 0, style: 0, accomp: 0, chords: true, bass: true, drums: true, bpm: 100, volumes: [80.0; 3] }
+        JamSettings { progression: 0, key: 0, style: 0, accomp: 0, chords: true, bass: true, drums: true, bpm: 100, volumes: [80.0; 3], scale: 0 }
     }
 }
 
@@ -94,6 +94,42 @@ pub struct State {
     /// Practice statistics per day.
     pub practice: crate::stats::Practice,
     pub trainer: TrainerSettings,
+    pub scales: ScaleSettings,
+    pub rhythm: RhythmSettings,
+}
+
+/// Scale trainer progress and options.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct ScaleSettings {
+    /// Best stars per scale and hand (key "C/R", "a/L", …).
+    pub stars: BTreeMap<String, u8>,
+    /// Practise with the right hand (otherwise the left one).
+    pub right_hand: bool,
+    pub fingering: bool,
+}
+
+impl Default for ScaleSettings {
+    fn default() -> Self {
+        ScaleSettings { stars: BTreeMap::new(), right_hand: true, fingering: true }
+    }
+}
+
+/// Rhythm trainer progress and options.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+#[serde(default)]
+pub struct RhythmSettings {
+    /// Best stars per rhythm (key = rhythm id).
+    pub stars: BTreeMap<String, u8>,
+    pub bpm: u32,
+    /// Klimpa taps the rhythm along while you play.
+    pub guide: bool,
+}
+
+impl Default for RhythmSettings {
+    fn default() -> Self {
+        RhythmSettings { stars: BTreeMap::new(), bpm: 80, guide: false }
+    }
 }
 
 /// Chord trainer progress and options.
@@ -131,6 +167,8 @@ impl Default for State {
             metronome: MetronomeSettings::default(),
             practice: Default::default(),
             trainer: TrainerSettings::default(),
+            scales: ScaleSettings::default(),
+            rhythm: RhythmSettings::default(),
         }
     }
 }

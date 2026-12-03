@@ -91,7 +91,7 @@ impl App {
     fn keyboard_visible(&self) -> bool {
         let busy = self.ui().is_some_and(|ui| {
             let s = ui.global::<AppState>();
-            s.get_loading() || s.get_confirm_open()
+            s.get_loading() || s.get_confirm_open() || s.get_save_open() || s.get_jam_picker() >= 0
         });
         let page = self.current_page();
         !busy
@@ -199,6 +199,9 @@ pub fn winit_event(window: &slint::Window, event: &WindowEvent) -> EventResult {
     let WindowEvent::Touch(t) = event else { return EventResult::Propagate };
     let scale = window.scale_factor() as f64;
     let (x, y) = ((t.location.x / scale) as f32, (t.location.y / scale) as f32);
+    if t.phase == TouchPhase::Ended {
+        crate::osk::tapped(x, y);
+    }
     let handled = APP.with(|cell| {
         let Ok(mut app) = cell.try_borrow_mut() else { return false };
         app.as_mut().is_some_and(|app| app.touch(t.id, t.phase, x, y))

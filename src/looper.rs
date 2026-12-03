@@ -212,10 +212,6 @@ pub fn loops_dir(root: &Path) -> PathBuf {
     root.join("loops")
 }
 
-pub fn exports_dir(root: &Path) -> PathBuf {
-    root.join("exports")
-}
-
 /// File name that is safe on all file systems.
 pub fn file_stem(name: &str) -> String {
     let s: String = name
@@ -226,10 +222,15 @@ pub fn file_stem(name: &str) -> String {
     if s.is_empty() { "loop".into() } else { s }
 }
 
+/// File of a loop with this name.
+pub fn loop_path(root: &Path, name: &str) -> PathBuf {
+    loops_dir(root).join(format!("{}.json", file_stem(name)))
+}
+
 pub fn save(root: &Path, lp: &Loop) -> Result<PathBuf> {
     let dir = loops_dir(root);
     fs::create_dir_all(&dir).with_context(|| format!("create {}", dir.display()))?;
-    let path = dir.join(format!("{}.json", file_stem(&lp.name)));
+    let path = loop_path(root, &lp.name);
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, serde_json::to_string_pretty(lp)?)?;
     fs::rename(&tmp, &path)?;

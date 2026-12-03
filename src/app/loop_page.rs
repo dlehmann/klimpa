@@ -91,9 +91,11 @@ impl App {
             SeqMode::Jam => self.update_jam_position(),
             SeqMode::Loop => self.loop_tick(),
             SeqMode::Metronome => self.metro_tick(),
+            SeqMode::Rhythm => self.rhythm_tick(),
             SeqMode::Idle => {}
         }
         self.rec_tick();
+        self.tick_scales();
     }
 
     pub(super) fn loop_opened(&mut self) {
@@ -653,14 +655,30 @@ impl App {
         }
     }
 
+    /// Saves the open loop; asks for a name the first time.
     fn loop_save(&mut self) {
         if self.looper.lp.tracks.is_empty() {
             self.show_message(tr("Record a track first", "Bitte zuerst eine Spur aufnehmen"));
             return;
         }
-        if self.looper.lp.name.is_empty() {
-            self.looper.lp.name = format!("Loop {}", chrono::Local::now().format("%d.%m. %H:%M"));
+        if self.looper.file.is_none() {
+            let name = if self.looper.lp.name.is_empty() {
+                format!("{} Loop {} BPM", super::recordings_page::name_stamp(), self.looper.lp.bpm)
+            } else {
+                self.looper.lp.name.clone()
+            };
+            self.open_save(super::recordings_page::SaveTarget::Loop, name);
+            return;
         }
+        self.loop_write();
+    }
+
+    pub(super) fn loop_save_as(&mut self, name: String) {
+        self.looper.lp.name = name;
+        self.loop_write();
+    }
+
+    fn loop_write(&mut self) {
         match looper::save(&self.root, &self.looper.lp) {
             Ok(path) => {
                 self.looper.file = Some(path);
@@ -695,7 +713,7 @@ impl App {
     fn loop_export_saved(&mut self, i: usize) {
         let Some(saved) = self.looper.saved.get(i) else { return };
         let lp = saved.lp.clone();
-        self.export_loop(lp);
+        self.loop_ask_export(lp);
     }
 
     fn loop_export(&mut self) {
@@ -703,21 +721,30 @@ impl App {
             self.show_message(tr("Record a track first", "Bitte zuerst eine Spur aufnehmen"));
             return;
         }
-        if self.looper.lp.name.is_empty() {
-            self.looper.lp.name = format!("Loop {}", chrono::Local::now().format("%d.%m. %H:%M"));
-            self.looper.dirty = true;
-        }
         let lp = self.looper.lp.clone();
-        self.export_loop(lp);
+        self.loop_ask_export(lp);
     }
 
-    /// Renders `lp` to a WAV file in the exports folder (in the background).
-    fn export_loop(&mut self, lp: Loop) {
+    /// Asks for the file name of the WAV export (suggestion: the loop's name).
+    fn loop_ask_export(&mut self, lp: Loop) {
         if self.looper.exporting {
             return;
         }
         if lp.tracks.iter().all(|t| t.muted) {
             self.show_message(tr("This loop has no audible tracks", "Dieser Loop hat keine hörbaren Spuren"));
+            return;
+        }
+        let name = if lp.name.trim().is_empty() {
+            format!("{} Loop {} BPM", super::recordings_page::name_stamp(), lp.bpm)
+        } else {
+            lp.name.clone()
+        };
+        self.open_save(super::recordings_page::SaveTarget::LoopWav(Box::new(lp)), name);
+    }
+
+    /// Renders `lp` to the WAV file `out` (in the background).
+    pub(super) fn export_loop(&mut self, lp: Loop, out: std::path::PathBuf) {
+        if self.looper.exporting {
             return;
         }
         let mut tracks = Vec::new();
@@ -730,9 +757,8 @@ impl App {
         }
         let m = &self.store.state.mixer;
         let mix = looper::RenderMix { volume: m.volume, reverb: m.reverb, chorus: m.chorus };
-        let out = looper::exports_dir(&self.root).join(format!("{}.wav", looper::file_stem(&lp.name)));
         self.looper.exporting = true;
-        let text = format!("{} „{}“ …", tr("Exporting", "Exportiere"), lp.name);
+        let text = format!("{} „{}“ …", tr("Exporting", "Exportiere"), out.file_stem().unwrap_or_default().to_string_lossy());
         self.with_state(|s| {
             s.set_loading(true);
             s.set_loading_text(text.into());
@@ -745,7 +771,7 @@ impl App {
                     app.looper.exporting = false;
                     app.with_state(|s| s.set_loading(false));
                     match result {
-                        Ok(path) => app.show_message(format!("{} {}", tr("WAV saved:", "WAV gespeichert:"), path.display())),
+                        Ok(path) => app.saved_message(&path),
                         Err(e) => app.show_message(format!("{}: {e}", tr("Export failed", "Export fehlgeschlagen"))),
                     }
                 });

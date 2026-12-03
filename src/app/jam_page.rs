@@ -20,6 +20,10 @@ pub struct JamSession {
     /// Chord detected from what is played (to light up a match).
     pub played_chord: String,
     last_chord: Option<usize>,
+    /// The improvisation scale is shown on the keyboard (only on the jam page).
+    pub scale_visible: bool,
+    /// Pitch classes of the current chord (shown together with the scale).
+    chord_tones: Vec<u8>,
 }
 
 pub fn connect(s: &AppState) {
@@ -31,18 +35,18 @@ pub fn connect(s: &AppState) {
     cb!(on_jam_select_progression, |i| |app: &mut App| app.jam_update(|j| j.progression = i as usize));
     cb!(on_jam_select_key, |i| |app: &mut App| app.jam_update(|j| j.key = i.rem_euclid(12) as u8));
     cb!(on_jam_select_style, |i| |app: &mut App| app.jam_select_style(i as usize));
-    // Entry 0 is "off", the instruments follow.
+    // Choosing an instrument also switches the accompaniment on.
     cb!(on_jam_select_accomp, |i| |app: &mut App| app.jam_update(|j| {
-        j.chords = i > 0;
-        if i > 0 {
-            j.accomp = i as usize - 1;
-        }
+        j.chords = true;
+        j.accomp = i.max(0) as usize;
     }));
+    cb!(on_jam_toggle_accomp, | | |app: &mut App| app.jam_update(|j| j.chords = !j.chords));
     cb!(on_jam_set_volume, |part, v| |app: &mut App| app.jam_set_volume(part as usize, v));
     cb!(on_jam_toggle_bass, | | |app: &mut App| app.jam_update(|j| j.bass = !j.bass));
     cb!(on_jam_toggle_drums, | | |app: &mut App| app.jam_update(|j| j.drums = !j.drums));
     cb!(on_jam_change_bpm, |d| |app: &mut App| app.jam_change_bpm(d));
     cb!(on_jam_toggle, | | |app: &mut App| app.jam_toggle());
+    cb!(on_jam_select_scale, |i| |app: &mut App| app.jam_update(|j| j.scale = (i.max(0) as usize).min(jam::IMPRO_SCALES.len() - 1)));
 }
 
 impl App {
@@ -60,6 +64,7 @@ impl App {
     }
 
     pub(super) fn jam_opened(&mut self) {
+        self.jam.scale_visible = true;
         self.refresh_jam();
         if self.backing_font().is_none() {
             self.show_message(tr(
@@ -96,38 +101,65 @@ impl App {
                 ..Default::default()
             })
             .collect();
-        let off = Tile { id: 0, title: tr("Off", "Aus").into(), active: !o.chords, ..Default::default() };
-        let accomps: Vec<Tile> = std::iter::once(off)
-            .chain(ACCOMP.iter().enumerate().map(|(i, a)| Tile {
-                id: i as i32 + 1,
+        let accomps: Vec<Tile> = ACCOMP
+            .iter()
+            .enumerate()
+            .map(|(i, a)| Tile {
+                id: i as i32,
                 title: (if de { a.1 } else { a.0 }).into(),
-                active: o.chords && i == o.accomp,
+                active: i == o.accomp,
                 ..Default::default()
-            }))
+            })
             .collect();
         let volumes: Vec<f32> = self.store.state.jam.volumes.to_vec();
-        let keys: Vec<SharedString> = (0..12u8)
-            .map(|k| {
-                let n = crate::chord::note_name(k, german);
-                (if prog.minor { format!("{n}m") } else { n.to_string() }).into()
+        let keys: Vec<Tile> = (0..12u8)
+            .map(|k| Tile {
+                id: k as i32,
+                title: jam::key_name(k, prog.minor, german).into(),
+                active: k == o.key,
+                ..Default::default()
             })
             .collect();
         let chords = self.jam_chords(None);
-        let key_name = format!("{} · {}", jam::key_name(o.key, prog.minor, german), prog.numerals);
+        let scale = self.store.state.jam.scale.min(jam::IMPRO_SCALES.len() - 1);
+        let scale_names: Vec<SharedString> =
+            jam::IMPRO_SCALES.iter().map(|s| SharedString::from(if de { s.1 } else { s.0 })).collect();
+        let scale_text = if scale == 0 {
+            tr(
+                "Shows the notes on the keyboard that fit the accompaniment.",
+                "Zeigt auf der Tastatur die Töne, die zur Begleitung passen.",
+            )
+        } else {
+            let notes: Vec<String> = jam::impro_pitch_classes(o.key, prog, scale)
+                .iter()
+                .map(|&pc| crate::chord::note_name(pc, german).to_string())
+                .collect();
+            let info = jam::IMPRO_SCALES[scale];
+            format!("{}  ·  {}", notes.join(" "), if de { info.3 } else { info.2 })
+        };
         self.with_state(|s| {
             s.set_jam_progressions(model(progressions));
             s.set_jam_styles(model(styles));
             s.set_jam_accomps(model(accomps));
             s.set_jam_keys(model(keys));
             s.set_jam_key(o.key as i32);
+            s.set_jam_progression(o.progression as i32);
+            s.set_jam_style(o.style as i32);
+            s.set_jam_accomp(o.accomp as i32);
+            s.set_jam_accomp_on(o.chords);
             s.set_jam_bass(o.bass);
             s.set_jam_drums(o.drums);
             s.set_jam_volumes(model(volumes));
             s.set_jam_bpm(bpm as i32);
-            s.set_jam_key_name(key_name.into());
+            s.set_jam_numerals(prog.numerals.into());
             s.set_jam_chords(model(chords));
+            s.set_jam_scale(scale as i32);
+            s.set_jam_scales(model(scale_names));
+            s.set_jam_scale_text(scale_text.into());
         });
         self.jam.last_chord = None;
+        let tones = self.jam.chord_tones.clone();
+        self.set_key_hints(&tones);
         self.update_jam_position();
     }
 
@@ -223,6 +255,7 @@ impl App {
         match self.seq_mode {
             SeqMode::Loop => self.loop_stop(),
             SeqMode::Metronome => self.metro_stop(),
+            SeqMode::Rhythm => self.rhythm_stop(),
             _ => {}
         }
         self.rec_stop_playback();
@@ -287,6 +320,19 @@ impl App {
         self.with_state(|s| s.set_jam_running(true));
     }
 
+    /// Re-reads the jam settings into the UI (snapshot tour).
+    pub(super) fn refresh_jam_public(&mut self) {
+        self.refresh_jam();
+    }
+
+    /// Called when the jam page is left: the keyboard of other pages shows no hints.
+    pub(super) fn jam_left(&mut self) {
+        self.jam.scale_visible = false;
+        self.with_state(|s| s.set_jam_picker(-1));
+        let tones = self.jam.chord_tones.clone();
+        self.set_key_hints(&tones);
+    }
+
     pub(super) fn jam_stop(&mut self) {
         if let Some(seq) = &self.seq {
             seq.stop();
@@ -304,15 +350,25 @@ impl App {
         self.update_jam_position();
     }
 
-    /// Marks the given pitch classes on the on-screen keyboard (the first one is the root).
-    pub(super) fn set_key_hints(&self, tones: &[u8]) {
+    /// Marks the tones of the current chord on the on-screen keyboard (the first one is
+    /// the root), and on the jam page the improvisation scale.
+    pub(super) fn set_key_hints(&mut self, tones: &[u8]) {
+        self.jam.chord_tones = tones.to_vec();
+        let scale = if self.jam.scale_visible {
+            let o = self.jam_options();
+            jam::impro_pitch_classes(o.key, &PROGRESSIONS[o.progression], self.store.state.jam.scale)
+        } else {
+            Vec::new()
+        };
         for row in 0..self.keys_model.row_count() {
             let Some(mut key) = self.keys_model.row_data(row) else { continue };
             let pc = (key.note % 12) as u8;
-            let hint = match tones.iter().position(|&t| t == pc) {
-                Some(0) => 2,
-                Some(_) => 1,
-                None => 0,
+            let hint = match (tones.iter().position(|&t| t == pc), scale.iter().position(|&t| t == pc)) {
+                (Some(0), _) => 2,
+                (Some(_), _) => 1,
+                (None, Some(0)) => 4,
+                (None, Some(_)) => 3,
+                (None, None) => 0,
             };
             if key.hint != hint {
                 key.hint = hint;

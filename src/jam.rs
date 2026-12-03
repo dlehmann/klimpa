@@ -207,6 +207,52 @@ pub struct JamOptions {
     pub drums: bool,
 }
 
+/// Scales to improvise with over the accompaniment (index 0 = off): English and German
+/// name and description.
+pub const IMPRO_SCALES: [(&str, &str, &str, &str); 4] = [
+    ("Off", "Aus", "", ""),
+    (
+        "Pentatonic",
+        "Pentatonik",
+        "Five notes that always fit – the easiest way to start.",
+        "Fünf Töne, die immer passen – der leichteste Einstieg.",
+    ),
+    (
+        "Blues",
+        "Blues",
+        "Pentatonic plus the \"blue note\" – sounds like blues and rock.",
+        "Pentatonik plus „Blue Note“ – klingt nach Blues und Rock.",
+    ),
+    (
+        "Full scale",
+        "Tonleiter",
+        "All seven notes of the key – more colours, but also more tension.",
+        "Alle sieben Töne der Tonart – mehr Farben, aber auch Reibungen.",
+    ),
+];
+
+/// Semitones (from the key root) of an improvisation scale for a progression. Minor
+/// progressions and the blues use the minor pentatonic and blues scale (the typical blues
+/// sound), major ones the major pentatonic and major blues scale.
+pub fn impro_intervals(prog: &Progression, scale: usize) -> &'static [u8] {
+    let blues = prog.name.contains("Blues");
+    match (scale, prog.minor || blues) {
+        (1, false) => &[0, 2, 4, 7, 9],
+        (1, true) => &[0, 3, 5, 7, 10],
+        (2, false) => &[0, 2, 3, 4, 7, 9],
+        (2, true) => &[0, 3, 5, 6, 7, 10],
+        (3, _) if blues => &[0, 2, 4, 5, 7, 9, 10],
+        (3, false) => &[0, 2, 4, 5, 7, 9, 11],
+        (3, true) => &[0, 2, 3, 5, 7, 8, 10],
+        _ => &[],
+    }
+}
+
+/// Pitch classes of the improvisation scale; the key root comes first.
+pub fn impro_pitch_classes(key: u8, prog: &Progression, scale: usize) -> Vec<u8> {
+    impro_intervals(prog, scale).iter().map(|i| (key + i) % 12).collect()
+}
+
 /// Pitch classes of one chord of the progression; the root comes first.
 pub fn chord_pitch_classes(key: u8, step: &Step) -> Vec<u8> {
     let root = (key + step.0) % 12;
@@ -444,5 +490,27 @@ mod tests {
         let f = voice(5, Major, &c);
         let spread: i32 = c.iter().zip(&f).map(|(a, b)| (*a as i32 - *b as i32).abs()).sum();
         assert!(spread <= 6, "{c:?} -> {f:?}");
+    }
+}
+
+#[cfg(test)]
+mod impro_tests {
+    use super::*;
+
+    #[test]
+    fn improvisation_scales() {
+        let pop = &PROGRESSIONS[0];
+        let blues = PROGRESSIONS.iter().find(|p| p.name.contains("Blues")).unwrap();
+        let minor = PROGRESSIONS.iter().find(|p| p.minor).unwrap();
+        // C major pentatonic, A minor pentatonic, C blues scale.
+        assert_eq!(impro_pitch_classes(0, pop, 1), [0, 2, 4, 7, 9]);
+        assert_eq!(impro_pitch_classes(9, minor, 1), [9, 0, 2, 4, 7]);
+        assert_eq!(impro_pitch_classes(0, blues, 2), [0, 3, 5, 6, 7, 10]);
+        assert!(impro_pitch_classes(0, pop, 0).is_empty());
+        // Every chord tone of the pop progression lies in the full major scale.
+        let scale = impro_pitch_classes(0, pop, 3);
+        for step in pop.chords {
+            assert!(chord_pitch_classes(0, step).iter().all(|t| scale.contains(t)));
+        }
     }
 }

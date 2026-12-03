@@ -69,6 +69,7 @@ impl App {
         match self.seq_mode {
             SeqMode::Jam => self.jam_stop(),
             SeqMode::Loop => self.loop_stop(),
+            SeqMode::Rhythm => self.rhythm_stop(),
             _ => {}
         }
         let path = self.lib.soundfonts[b].path.clone();

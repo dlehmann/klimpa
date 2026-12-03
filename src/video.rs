@@ -44,7 +44,9 @@ impl Player {
         start_s: f64,
         on_frame: impl Fn(SharedPixelBuffer<Rgba8Pixel>) + Send + Sync + 'static,
     ) -> Result<Player> {
-        let uri = gst::glib::filename_to_uri(path, None).context("file uri")?;
+        // GStreamer needs an absolute path (the media root may be given as ".").
+        let path = std::path::absolute(path).context("absolute path")?;
+        let uri = gst::glib::filename_to_uri(&path, None).context("file uri")?;
 
         let appsink = gst_app::AppSink::builder()
             .caps(

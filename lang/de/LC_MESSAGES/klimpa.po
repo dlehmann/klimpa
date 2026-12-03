@@ -21,8 +21,8 @@ msgstr "WEITERLERNEN"
 msgid "Cancel"
 msgstr "Abbrechen"
 
-msgid "Change sound"
-msgstr "Sound wechseln"
+msgid "All sounds"
+msgstr "Alle Sounds"
 
 msgid "Choose a sound"
 msgstr "Sound auswählen"
@@ -30,23 +30,14 @@ msgstr "Sound auswählen"
 msgid "Chorus"
 msgstr "Chorus"
 
-msgid "Continue learning"
-msgstr "Weiterlernen"
-
-msgid "Continue playing"
-msgstr "Weiterspielen"
-
 msgid "Course progress"
 msgstr "Kursfortschritt"
 
-msgid "DETECTED CHORD"
-msgstr "ERKANNTER AKKORD"
+msgid "Click"
+msgstr "Klick"
 
 msgid "FAVORITES"
 msgstr "FAVORITEN"
-
-msgid "Favorites"
-msgstr "Favoriten"
 
 msgid "Home"
 msgstr "Start"
@@ -81,9 +72,6 @@ msgstr "Kein Sound gewählt"
 msgid "Note names"
 msgstr "Notennamen"
 
-msgid "Octave"
-msgstr "Oktave"
-
 msgid "Pedal"
 msgstr "Pedal"
 
@@ -99,13 +87,8 @@ msgstr "Vorherige"
 msgid "Quit"
 msgstr "Beenden"
 
-msgid "Rescan media"
-msgstr "Medien neu einlesen"
-
-
 msgid "Reset course progress"
 msgstr "Kursfortschritt zurücksetzen"
-
 
 msgid "Resume"
 msgstr "Fortsetzen"
@@ -122,9 +105,6 @@ msgstr "Setup"
 msgid "Soundfonts"
 msgstr "Soundfonts"
 
-msgid "Transpose"
-msgstr "Transponieren"
-
 msgid "Volume"
 msgstr "Lautstärke"
 
@@ -134,38 +114,20 @@ msgstr "DU SPIELST"
 msgid "not connected"
 msgstr "nicht verbunden"
 
-msgid "ACCOMPANIMENT"
-msgstr "BEGLEITUNG"
-
-msgid "VOLUME"
-msgstr "LAUTSTÄRKE"
-
 msgid "Accompaniment"
 msgstr "Begleitung"
-
-msgid "ADD DRUM TRACK"
-msgstr "SCHLAGZEUGSPUR HINZUFÜGEN"
 
 msgid "Bass"
 msgstr "Bass"
 
-msgid "CHORD PROGRESSION"
-msgstr "AKKORDFOLGE"
-
 msgid "Cancel recording"
 msgstr "Aufnahme abbrechen"
-
-msgid "Change"
-msgstr "Ändern"
 
 msgid "Drums"
 msgstr "Schlagzeug"
 
 msgid "Jam Session"
 msgstr "Jam Session"
-
-msgid "KEY"
-msgstr "TONART"
 
 msgid "Loop Station"
 msgstr "Loop Station"
@@ -179,35 +141,8 @@ msgstr "JETZT"
 msgid "New"
 msgstr "Neu"
 
-msgid "Next track"
-msgstr "Nächste Spur"
-
-msgid "No saved loops yet."
-msgstr "Noch keine gespeicherten Loops."
-
-msgid "No tracks yet. Choose a sound, press record and play – after a one bar count-in the loop is recorded and repeats."
-msgstr "Noch keine Spuren. Sound wählen, Aufnahme drücken und spielen – nach einem Takt Einzählen wird der Loop aufgenommen und wiederholt."
-
-msgid "Play along with a band"
-msgstr "Mit Band-Begleitung spielen"
-
 msgid "Press start and play along"
 msgstr "Start drücken und mitspielen"
-
-msgid "Quantize"
-msgstr "Quantisieren"
-
-msgid "Record"
-msgstr "Aufnahme"
-
-msgid "Record, layer, export"
-msgstr "Aufnehmen, schichten, exportieren"
-
-msgid "SAVED LOOPS"
-msgstr "GESPEICHERTE LOOPS"
-
-msgid "STYLE"
-msgstr "STIL"
 
 msgid "Save"
 msgstr "Speichern"
@@ -218,14 +153,8 @@ msgstr "Start"
 msgid "Stop"
 msgstr "Stopp"
 
-msgid "TRACKS"
-msgstr "SPUREN"
-
 msgid "Watched"
 msgstr "Gesehen"
-
-msgid "bars"
-msgstr "Takte"
 
 msgid "next:"
 msgstr "als Nächstes:"
@@ -274,9 +203,6 @@ msgstr "Zeit, in der ein Lektionsvideo lief"
 
 msgid "in all courses"
 msgstr "in allen Kursen"
-
-msgid "Reset statistics"
-msgstr "Statistik zurücksetzen"
 
 msgid "Add drum track"
 msgstr "Schlagzeugspur hinzufügen"
@@ -386,9 +312,6 @@ msgstr "Tipp nach 6 s"
 msgid "in a row"
 msgstr "in Folge"
 
-msgid "Learn the chords you need to accompany songs"
-msgstr "Lerne die Akkorde, mit denen du Lieder begleitest"
-
 msgid "Let's go"
 msgstr "Los geht's"
 
@@ -452,8 +375,8 @@ msgstr "Jeden Akkord dieser Folge kannst du jetzt spielen."
 msgid "● RECORDING"
 msgstr "● AUFNAHME LÄUFT"
 
-msgid "RECORD"
-msgstr "AUFNAHME"
+msgid "Record"
+msgstr "Aufnehmen"
 
 msgid "Press and play"
 msgstr "Drücken und losspielen"
@@ -473,5 +396,185 @@ msgstr "Alle Kurse"
 msgid "All tutorials"
 msgstr "Alle Tutorials"
 
-msgid "Reset learning progress"
-msgstr "Lernfortschritt zurücksetzen"
+msgid "Recordings"
+msgstr "Aufnahmen"
+
+msgid "Chords for accompanying songs"
+msgstr "Akkorde zum Begleiten von Liedern"
+
+msgid "Scale trainer"
+msgstr "Tonleiter-Trainer"
+
+msgid "Scales with fingering, evenly played"
+msgstr "Tonleitern mit Fingersatz, gleichmäßig gespielt"
+
+msgid "Rhythm trainer"
+msgstr "Rhythmus-Trainer"
+
+msgid "Play rhythms exactly on time"
+msgstr "Rhythmen genau im Takt spielen"
+
+msgid "Started"
+msgstr "Begonnen"
+
+msgid "Completed"
+msgstr "Fertig"
+
+msgid "Search title, artist …"
+msgstr "Titel, Künstler suchen …"
+
+msgid "Nothing found. Change the search or the filter."
+msgstr "Nichts gefunden. Ändere die Suche oder den Filter."
+
+msgid "Left hand"
+msgstr "Linke Hand"
+
+msgid "Right hand"
+msgstr "Rechte Hand"
+
+msgid "Play a scale up and down with the shown fingering – Klimpa measures how even it is."
+msgstr "Spiel eine Tonleiter auf und ab mit dem gezeigten Fingersatz – Klimpa misst, wie gleichmäßig sie ist."
+
+msgid "FIRST STEPS"
+msgstr "EINSTIEG"
+
+msgid "SHARP KEYS"
+msgstr "KREUZ-TONARTEN"
+
+msgid "FLAT KEYS"
+msgstr "B-TONARTEN"
+
+msgid "Scales"
+msgstr "Tonleitern"
+
+msgid "Start over"
+msgstr "Neu beginnen"
+
+msgid "Numbers = fingers (1 = thumb). Purple = the hand crosses here."
+msgstr "Zahlen = Finger (1 = Daumen). Lila = hier wird übergesetzt."
+
+msgid "Best:"
+msgstr "Bestes:"
+
+msgid "Mistakes"
+msgstr "Fehler"
+
+msgid "Time"
+msgstr "Zeit"
+
+msgid "Notes per minute"
+msgstr "Töne pro Minute"
+
+msgid "Evenness"
+msgstr "Gleichmäßigkeit"
+
+msgid "DISTANCE FROM NOTE TO NOTE"
+msgstr "ABSTAND VON TON ZU TON"
+
+msgid "Even playing = bars of the same height. Purple bars: the hand crosses."
+msgstr "Gleichmäßig gespielt = gleich hohe Balken. Lila Balken: hier wird übergesetzt."
+
+msgid "rest"
+msgstr "Pause"
+
+msgid "Count:"
+msgstr "Zählen:"
+
+msgid "Play the rhythm on any key along with the metronome – Klimpa shows how exactly you hit it."
+msgstr "Spiel den Rhythmus auf einer beliebigen Taste zum Metronom – Klimpa zeigt, wie genau du ihn triffst."
+
+msgid "Rhythms"
+msgstr "Rhythmen"
+
+msgid "Klimpa taps along"
+msgstr "Klimpa klopft mit"
+
+msgid "Listen first, then start: one bar is counted in."
+msgstr "Erst anhören, dann starten: ein Takt wird eingezählt."
+
+msgid "Marks below the blocks: green = on time, orange = a little off, red = clearly off."
+msgstr "Striche unter den Blöcken: grün = genau, orange = etwas daneben, rot = deutlich daneben."
+
+msgid "Hits"
+msgstr "Treffer"
+
+msgid "Average deviation"
+msgstr "Ø Abweichung"
+
+msgid "Tendency"
+msgstr "Tendenz"
+
+msgid "Missed or extra"
+msgstr "Verpasst oder zu viel"
+
+msgid "Next rhythm"
+msgstr "Nächster Rhythmus"
+
+msgid "Name"
+msgstr "Name"
+
+msgid "Rename"
+msgstr "Umbenennen"
+
+msgid "All"
+msgstr "Alle"
+
+msgid "No recordings yet"
+msgstr "Noch keine Aufnahmen"
+
+msgid "Record something on the Play page, in the Jam Session or in the Loop Station and save it as MIDI or WAV – it shows up here."
+msgstr "Nimm etwas auf der Spielen-Seite, in der Jam Session oder in der Loop Station auf und speichere es als MIDI oder WAV – dann erscheint es hier."
+
+msgid "No tracks yet"
+msgstr "Noch keine Spuren"
+
+msgid "Not saved"
+msgstr "Nicht gespeichert"
+
+msgid "Saved"
+msgstr "Gespeichert"
+
+msgid "Load"
+msgstr "Laden"
+
+msgid "As WAV"
+msgstr "Als WAV"
+
+msgid "Chord progression"
+msgstr "Akkordfolge"
+
+msgid "Key"
+msgstr "Tonart"
+
+msgid "Style"
+msgstr "Stil"
+
+msgid "Chords"
+msgstr "Akkorde"
+
+msgid "Improvise"
+msgstr "Improvisieren"
+
+msgid "Choose a course"
+msgstr "Kurs auswählen"
+
+msgid "in the last 7 days"
+msgstr "in den letzten 7 Tagen"
+
+msgid "Rescan"
+msgstr "Neu einlesen"
+
+msgid "Reset"
+msgstr "Zurücksetzen"
+
+msgid "Learning progress"
+msgstr "Lernfortschritt"
+
+msgid "Practice times and counts"
+msgstr "Übungszeiten und Zählungen"
+
+msgid "{0} courses and {1} tutorials"
+msgstr "{0} Kurse und {1} Tutorials"
+
+msgid "Version"
+msgstr "Version"

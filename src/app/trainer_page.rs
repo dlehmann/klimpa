@@ -90,7 +90,7 @@ fn seconds(ms: u32, german: bool) -> String {
 }
 
 impl App {
-    fn level_stars(&self, level: usize) -> u8 {
+    pub(super) fn level_stars(&self, level: usize) -> u8 {
         self.store.state.trainer.stars.get(&(level + 1).to_string()).copied().unwrap_or(0)
     }
 
@@ -133,7 +133,7 @@ impl App {
         self.trainer_render();
     }
 
-    fn refresh_trainer_levels(&mut self) {
+    pub(super) fn refresh_trainer_levels(&mut self) {
         let german = self.store.state.german_note_names;
         let de = crate::i18n::is_german();
         let levels: Vec<TrainerLevel> = LEVELS
@@ -177,7 +177,7 @@ impl App {
         self.trainer_render();
     }
 
-    fn trainer_open_level(&mut self, level: usize) {
+    pub(super) fn trainer_open_level(&mut self, level: usize) {
         if level >= LEVELS.len() {
             self.trainer_show_levels();
             return;
@@ -515,7 +515,7 @@ impl App {
     }
 
     /// Sets hint, label, finger and mark of every key (everything else is cleared).
-    fn trainer_set_keys(&self, hints: &[(u8, i32, String, i32)], marks: &[(u8, i32)]) {
+    pub(super) fn trainer_set_keys(&self, hints: &[(u8, i32, String, i32)], marks: &[(u8, i32)]) {
         for row in 0..self.keys_model.row_count() {
             let Some(mut key) = self.keys_model.row_data(row) else { continue };
             let note = key.note as u8;

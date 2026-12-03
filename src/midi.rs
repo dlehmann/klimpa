@@ -1,7 +1,7 @@
 //! MIDI input: auto-connects to the first keyboard, forwards events to the synth
 //! and tracks which notes are currently sounding.
 
-use std::sync::atomic::{AtomicI32, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::Sender;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
@@ -53,8 +53,6 @@ pub struct Midi {
     connection: Option<(String, MidiInputConnection<()>)>,
     synth: Arc<Synth>,
     pub keys: Arc<Mutex<KeyState>>,
-    /// Total transposition in semitones (transpose + 12 * octave).
-    pub shift: Arc<AtomicI32>,
     pub tap: Tap,
     /// Number of notes played so far (MIDI keyboard and on-screen keyboard).
     pub notes: Arc<AtomicU64>,
@@ -68,7 +66,6 @@ impl Midi {
             connection: None,
             synth,
             keys: Arc::new(Mutex::new(KeyState::new())),
-            shift: Arc::new(AtomicI32::new(0)),
             tap: Arc::new(Mutex::new(None)),
             notes: Arc::new(AtomicU64::new(0)),
             notify: Arc::new(notify),
@@ -152,7 +149,6 @@ impl Midi {
 
         let synth = self.synth.clone();
         let keys = self.keys.clone();
-        let shift = self.shift.clone();
         let tap = self.tap.clone();
         let notes = self.notes.clone();
         let notify = self.notify.clone();
@@ -164,7 +160,7 @@ impl Midi {
                     if msg.first().is_some_and(|s| s & 0xF0 == 0x90) && msg.get(2).is_some_and(|&v| v > 0) {
                         notes.fetch_add(1, Ordering::Relaxed);
                     }
-                    if handle_message(msg, &synth, &keys, &tap, shift.load(Ordering::Relaxed)) {
+                    if handle_message(msg, &synth, &keys, &tap) {
                         notify();
                     }
                 },
@@ -176,17 +172,13 @@ impl Midi {
 }
 
 /// Returns true if the visible key state changed.
-fn handle_message(msg: &[u8], synth: &Synth, keys: &Mutex<KeyState>, tap: &Tap, shift: i32) -> bool {
+fn handle_message(msg: &[u8], synth: &Synth, keys: &Mutex<KeyState>, tap: &Tap) -> bool {
     let Some(&status) = msg.first() else { return false };
     let data1 = msg.get(1).copied().unwrap_or(0);
     let data2 = msg.get(2).copied().unwrap_or(0);
     match status & 0xF0 {
         0x90 if data2 > 0 => {
-            let pitch = data1 as i32 + shift;
-            if !(0..128).contains(&pitch) {
-                return false;
-            }
-            let pitch = pitch as u8;
+            let pitch = data1;
             let mut k = keys.lock().unwrap();
             if let Some(old) = k.held_by_key[data1 as usize].replace(pitch) {
                 synth.note_off(old);

@@ -40,11 +40,6 @@ pub fn note_name(pitch_class: u8, german: bool) -> &'static str {
     names[(pitch_class % 12) as usize]
 }
 
-/// "C4" style name (middle C = MIDI 60 = C4).
-pub fn note_name_with_octave(note: u8, german: bool) -> String {
-    format!("{}{}", note_name(note % 12, german), note as i32 / 12 - 1)
-}
-
 fn mask(intervals: &[u8]) -> u16 {
     intervals.iter().fold(0, |m, &i| m | 1 << i)
 }
@@ -96,9 +91,24 @@ pub fn detect(notes: &[u8], german: bool) -> Option<String> {
     })
 }
 
+/// Splits a chord symbol into its root and the rest: "F♯m7/A" -> ("F♯", "m7/A").
+pub fn split_symbol(symbol: &str) -> (&str, &str) {
+    let accidental = |c: char| c == '♯' || c == '♭';
+    let end = symbol.char_indices().skip(1).find(|&(_, c)| !accidental(c)).map_or(symbol.len(), |(i, _)| i);
+    symbol.split_at(end)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn symbol_parts() {
+        assert_eq!(split_symbol("F♯m7♭5/A"), ("F♯", "m7♭5/A"));
+        assert_eq!(split_symbol("Cmaj7"), ("C", "maj7"));
+        assert_eq!(split_symbol("E♭"), ("E♭", ""));
+        assert_eq!(split_symbol(""), ("", ""));
+    }
 
     #[test]
     fn basic_chords() {
@@ -121,11 +131,5 @@ mod tests {
     fn rootless_fifth() {
         // C E B♭ (no G) is still C7.
         assert_eq!(detect(&[48, 64, 70], false).as_deref(), Some("C7"));
-    }
-
-    #[test]
-    fn octave_names() {
-        assert_eq!(note_name_with_octave(60, false), "C4");
-        assert_eq!(note_name_with_octave(21, false), "A0");
     }
 }

@@ -1,10 +1,14 @@
 //! Application controller: connects the UI with library, state, synth, MIDI and video.
 
+mod home_page;
 mod jam_page;
 mod keyboard;
 mod loop_page;
 mod metronome;
 mod recording;
+mod recordings_page;
+mod rhythm_page;
+mod scales_page;
 mod stats_page;
 mod trainer_page;
 
@@ -24,7 +28,8 @@ use crate::seq::Sequencer;
 use crate::state::{LessonProgress, SoundRef, Store};
 use crate::synth::{AudioConfig, Synth};
 use crate::video::Player;
-use crate::{AppState, AppWindow, LessonRow, Page, PianoKey, StaffNote, Tile, chord};
+use crate::score::{Score, Written};
+use crate::{AppState, AppWindow, LessonRow, Page, PianoKey, ScoreChord, StaffNote, Tile, chord};
 
 pub use keyboard::winit_event;
 
@@ -50,6 +55,7 @@ enum Confirm {
     /// Progress of every course and tutorial.
     ResetAllProgress,
     DeleteLoop(PathBuf),
+    DeleteRecording(PathBuf),
     ResetStats,
     DiscardLoop(loop_page::LoopAction),
     DiscardTake,
@@ -64,6 +70,8 @@ enum SeqMode {
     Loop,
     /// Metronome of the play page.
     Metronome,
+    /// Rhythm trainer (metronome and the rhythm).
+    Rhythm,
 }
 
 struct PlayingLesson {
@@ -93,6 +101,9 @@ struct App {
     keys_model: Rc<VecModel<PianoKey>>,
     /// MIDI note -> row in `keys_model`.
     key_rows: Vec<Option<usize>>,
+    /// What was played on the play page and the columns before the current one.
+    score: Score,
+    score_model: Rc<VecModel<ScoreChord>>,
     midi_poll_tick: u32,
     /// On-screen keyboard touch handling.
     kb: keyboard::ScreenKeyboard,
@@ -105,6 +116,14 @@ struct App {
     stats: stats_page::StatsSession,
     trainer: trainer_page::TrainerSession,
     rec: recording::RecSession,
+    /// Search text and status filter of the Learn page (0 = all, 2 = started, 3 = completed).
+    learn_query: String,
+    learn_filter: i32,
+    /// Open file name dialog.
+    save: Option<recordings_page::SaveDialog>,
+    recs: recordings_page::RecordingsSession,
+    scales: scales_page::ScalesSession,
+    rhythm: rhythm_page::RhythmSession,
     /// Runs after SoundFonts finished loading in the background.
     after_load: Option<Box<dyn FnOnce(&mut App)>>,
 }
@@ -112,6 +131,7 @@ struct App {
 pub fn setup(ui: &AppWindow, root: PathBuf) {
     let state_path = std::env::var("KLIMPA_STATE").map(PathBuf::from).unwrap_or_else(|_| root.join("state.json"));
     let store = Store::load(&state_path);
+    crate::recordings::migrate_exports(&root);
     i18n::set_language(&store.state.language);
 
     let audio = AudioConfig::from_env();
@@ -157,6 +177,8 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         message_until: None,
         keys_model,
         key_rows,
+        score: Score::default(),
+        score_model: Rc::default(),
         midi_poll_tick: 0,
         kb: keyboard::ScreenKeyboard::new(LOWEST_KEY, HIGHEST_KEY),
         sound_return: None,
@@ -167,11 +189,18 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         stats: stats_page::StatsSession::new(0),
         trainer: trainer_page::TrainerSession::default(),
         rec: recording::RecSession::default(),
+        learn_query: String::new(),
+        learn_filter: 0,
+        save: None,
+        recs: recordings_page::RecordingsSession::default(),
+        scales: scales_page::ScalesSession::default(),
+        rhythm: rhythm_page::RhythmSession::default(),
         after_load: None,
     };
 
     let s = ui.global::<AppState>();
     s.set_keys(ModelRc::from(app.keys_model.clone()));
+    s.set_score_past(ModelRc::from(app.score_model.clone()));
     s.set_version(env!("CARGO_PKG_VERSION").into());
     s.set_media_root(app.root.display().to_string().into());
     s.set_audio_device(if app.synth.is_some() {
@@ -233,6 +262,17 @@ fn start_snapshot_tour(dir: PathBuf) {
                 1 => { app.navigate(Page::Soundfonts, true); "02-soundfonts" }
                 2 => { app.open_soundfont(0); "03-instruments" }
                 3 => {
+                    app.navigate(Page::Play, true);
+                    let start = Instant::now();
+                    let song: [&[u8]; 8] = [
+                        &[42, 64, 69, 72], &[47, 63, 66, 69], &[40, 64, 67, 71], &[76], &[74],
+                        &[45, 64, 67, 72], &[50, 66, 69, 72], &[43, 66, 71, 74],
+                    ];
+                    for (i, notes) in song.iter().enumerate() {
+                        let new_column = app.score.update(notes, start + Duration::from_secs(i as u64));
+                        app.refresh_score(new_column);
+                        app.score.skip(&[]);
+                    }
                     if let Some(midi) = &app.midi {
                         let mut k = midi.keys.lock().unwrap();
                         for note in [48u8, 64, 67, 71] {
@@ -240,10 +280,9 @@ fn start_snapshot_tour(dir: PathBuf) {
                         }
                     }
                     app.refresh_keys();
-                    app.navigate(Page::Play, true);
                     "04-play"
                 }
-                4 => { app.navigate(Page::Favorites, true); "05-favorites" }
+                4 => { app.navigate(Page::Recordings, true); "05-recordings" }
                 5 => { app.navigate(Page::Courses, true); "06-courses" }
                 6 => { app.open_course(app.lib.courses.len().saturating_sub(1)); "07-course" }
                 7 => { app.ask_confirm(Confirm::ResetCourse); "08-reset" }
@@ -265,7 +304,34 @@ fn start_snapshot_tour(dir: PathBuf) {
                 16 => { app.trainer_demo(2); "17-trainer-hint" }
                 17 => { app.trainer_demo(3); "18-trainer-success" }
                 18 => { app.trainer_demo(4); "19-trainer-result" }
-                19 => { app.play_lesson(0, 0); "20-player" }
+                19 => { app.trainer_left(); app.scales_demo(0); "20-scales" }
+                20 => { app.scales_demo(1); "21-scales-run" }
+                21 => { app.scales_demo(2); "22-scales-result" }
+                22 => { app.rhythm_demo(0); "23-rhythm" }
+                23 => { app.rhythm_demo(1); "24-rhythm-exercise" }
+                24 => { app.rhythm_demo(2); "25-rhythm-result" }
+                25 => {
+                    app.navigate(Page::Courses, true);
+                    app.learn_search("a");
+                    app.with_state(|s| s.set_learn_query("a".into()));
+                    app.learn_set_filter(2);
+                    "26-learn-filter"
+                }
+                26 => {
+                    app.learn_search("");
+                    app.with_state(|s| s.set_learn_query("".into()));
+                    app.learn_set_filter(0);
+                    app.navigate(Page::Jam, true);
+                    app.store.state.jam.scale = 1;
+                    app.refresh_jam_public();
+                    "27-jam-scale"
+                }
+                27 => { app.navigate(Page::Recordings, true); "28-recordings" }
+                28 => {
+                    app.open_save(recordings_page::SaveTarget::Take(crate::recordings::FileKind::Wav), format!("{} Yamaha Grand", recordings_page::name_stamp()));
+                    "29-save-dialog"
+                }
+                29 => { app.save_close_public(); app.play_lesson(0, 0); "30-player" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -276,11 +342,13 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 20] = [
-    "01-home", "02-soundfonts", "03-instruments", "04-play", "05-favorites",
+const SNAP_NAMES: [&str; 30] = [
+    "01-home", "02-soundfonts", "03-instruments", "04-play", "05-recordings",
     "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-loop-tracks",
     "13-loops", "14-stats", "15-trainer-levels", "16-trainer-intro", "17-trainer-hint",
-    "18-trainer-success", "19-trainer-result", "20-player",
+    "18-trainer-success", "19-trainer-result", "20-scales", "21-scales-run", "22-scales-result",
+    "23-rhythm", "24-rhythm-exercise", "25-rhythm-result", "26-learn-filter", "27-jam-scale",
+    "28-recordings", "29-save-dialog", "30-player",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -339,17 +407,16 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_toggle_instrument_favorite, |i| |app: &mut App| app.toggle_instrument_favorite(i as usize));
     on!(s, on_select_favorite, |i| |app: &mut App| app.select_favorite(i as usize));
     on!(s, on_toggle_favorite_at, |i| |app: &mut App| app.toggle_favorite_at(i as usize));
-    on!(s, on_toggle_current_favorite, | | |app: &mut App| app.toggle_current_favorite());
     on!(s, on_set_volume, |v| |app: &mut App| app.set_mixer(|m| m.volume = v));
     on!(s, on_set_reverb, |v| |app: &mut App| app.set_mixer(|m| m.reverb = v));
     on!(s, on_set_chorus, |v| |app: &mut App| app.set_mixer(|m| m.chorus = v));
-    on!(s, on_change_transpose, |d| |app: &mut App| app.set_mixer(|m| m.transpose = (m.transpose + d).clamp(-12, 12)));
-    on!(s, on_change_octave, |d| |app: &mut App| app.set_mixer(|m| m.octave = (m.octave + d).clamp(-3, 3)));
     on!(s, on_keyboard_rect, |x, y, w, h, first, count| |app: &mut App| app.kb.set_rect(x, y, w, h, first, count));
     on!(s, on_keyboard_pointer, |kind, x, y| |app: &mut App| app.keyboard_pointer(kind, x, y));
     on!(s, on_open_course, |i| |app: &mut App| app.open_course(i as usize));
     on!(s, on_back_to_learn, | | |app: &mut App| app.back_to_learn());
     on!(s, on_continue_learning, | | |app: &mut App| app.continue_learning());
+    on!(s, on_learn_search, |t| |app: &mut App| app.learn_search(&t));
+    on!(s, on_learn_set_filter, |f| |app: &mut App| app.learn_set_filter(f));
     on!(s, on_play_lesson, |i| |app: &mut App| app.play_lesson_in_current_course(i as usize));
     on!(s, on_ask_reset_lesson, |i| |app: &mut App| app.ask_confirm(Confirm::ResetLesson(i as usize)));
     on!(s, on_ask_reset_course, | | |app: &mut App| app.ask_confirm(Confirm::ResetCourse));
@@ -367,10 +434,14 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_player_speed, | | |app: &mut App| app.player_speed());
     on!(s, on_player_loop, | | |app: &mut App| app.player_loop());
     on!(s, on_player_toggle_done, | | |app: &mut App| app.player_toggle_done());
+    home_page::connect(&s);
     jam_page::connect(&s);
     trainer_page::connect(&s);
     loop_page::connect(&s);
     recording::connect(&s);
+    recordings_page::connect(&s);
+    scales_page::connect(&s);
+    rhythm_page::connect(&s);
     metronome::connect(&s);
     on!(s, on_set_german_notes, |g| |app: &mut App| app.set_german_notes(g));
     on!(s, on_set_language, |l| |app: &mut App| app.set_language(&l));
@@ -454,6 +525,7 @@ impl App {
         self.tick_player();
         self.tick_stats();
         self.tick_trainer();
+        self.tick_recs();
     }
 
     fn refresh_status(&self) {
@@ -486,6 +558,18 @@ impl App {
         if current == Page::Trainer {
             self.trainer_left();
         }
+        if current == Page::Recordings {
+            self.recs_left();
+        }
+        if current == Page::Jam {
+            self.jam_left();
+        }
+        if current == Page::Scales {
+            self.scales_left();
+        }
+        if current == Page::Rhythm {
+            self.rhythm_left();
+        }
         self.release_screen_keys();
         let choosing_sound = matches!(page, Page::Soundfonts | Page::Instruments);
         if choosing_sound {
@@ -515,15 +599,22 @@ impl App {
             }
         }
         match page {
-            Page::Soundfonts => self.refresh_soundfonts(),
+            Page::Home => self.home_opened(),
+            Page::Soundfonts => {
+                self.refresh_soundfonts();
+                self.refresh_favorites();
+            }
             Page::Instruments => self.refresh_instruments(),
-            Page::Play | Page::Favorites => self.refresh_favorites(),
+            Page::Play => self.refresh_favorites(),
             Page::Courses => self.refresh_courses(),
             Page::Course => self.refresh_course(),
             Page::Jam => self.jam_opened(),
             Page::Looper | Page::Loops => self.loop_opened(),
             Page::Stats => self.refresh_stats(),
             Page::Trainer => self.trainer_opened(),
+            Page::Recordings => self.recs_opened(),
+            Page::Scales => self.scales_opened(),
+            Page::Rhythm => self.rhythm_opened(),
             _ => {}
         }
         self.with_state(|s| s.set_page(page));
@@ -644,17 +735,20 @@ impl App {
         self.refresh_courses();
         self.refresh_continue();
         self.refresh_keys();
+        self.refresh_score_names();
+        self.refresh_trainer_levels();
         let state = &self.store.state;
         let (german, lang) = (state.german_note_names, state.language.clone());
         let m = state.mixer.clone();
+        let (scales_total, rhythm_total) = (self.scales_stars_total(), self.rhythm_stars_total());
         self.with_state(|s| {
+            s.set_scales_stars_total(scales_total.into());
+            s.set_rhythm_stars_total(rhythm_total.into());
             s.set_german_notes(german);
             s.set_language(lang.into());
             s.set_volume(m.volume);
             s.set_reverb(m.reverb);
             s.set_chorus(m.chorus);
-            s.set_transpose(m.transpose);
-            s.set_octave(m.octave);
         });
     }
 
@@ -710,19 +804,7 @@ impl App {
                 }
             })
             .collect();
-        let total: usize = self.lib.soundfonts.iter().map(|s| s.instruments.len()).sum();
-        let stats = format!(
-            "{} Soundfonts · {} {} · {} {}",
-            self.lib.soundfonts.len(),
-            total,
-            tr("instruments", "Instrumente"),
-            self.store.state.favorites.len(),
-            tr("favorites", "Favoriten")
-        );
-        self.with_state(|s| {
-            s.set_soundfonts(model(tiles));
-            s.set_play_stats(stats.into());
-        });
+        self.with_state(|s| s.set_soundfonts(model(tiles)));
     }
 
     fn refresh_instruments(&mut self) {
@@ -777,6 +859,7 @@ impl App {
             .filter_map(|(i, f)| self.sound_tile(f, i))
             .collect();
         self.with_state(|s| s.set_favorites(model(tiles)));
+        self.refresh_home();
     }
 
     fn refresh_current_sound(&mut self) {
@@ -875,14 +958,6 @@ impl App {
         }
     }
 
-    fn toggle_current_favorite(&mut self) {
-        if let Some(sound) = self.store.state.last_sound.clone() {
-            self.store.toggle_favorite(sound);
-            self.refresh_favorites();
-            self.refresh_current_sound();
-        }
-    }
-
     fn set_mixer(&mut self, f: impl FnOnce(&mut crate::state::Mixer)) {
         f(&mut self.store.state.mixer);
         self.dirty = true;
@@ -892,8 +967,6 @@ impl App {
             s.set_volume(m.volume);
             s.set_reverb(m.reverb);
             s.set_chorus(m.chorus);
-            s.set_transpose(m.transpose);
-            s.set_octave(m.octave);
         });
     }
 
@@ -901,9 +974,6 @@ impl App {
         let m = &self.store.state.mixer;
         if let Some(synth) = &self.synth {
             synth.set_mix(m.volume, m.reverb, m.chorus);
-        }
-        if let Some(midi) = &self.midi {
-            midi.shift.store(m.transpose + 12 * m.octave, Ordering::Relaxed);
         }
     }
 
@@ -932,23 +1002,48 @@ impl App {
         }
 
         let chord = chord::detect(&sounding, german).unwrap_or_default();
-        let notes_text = sounding
-            .iter()
-            .map(|&n| chord::note_name_with_octave(n, german))
-            .collect::<Vec<_>>()
-            .join("  ·  ");
-        let (staff, ledger) = staff_notes(&sounding);
+        if self.current_page() == Page::Play {
+            let new_column = self.score.update(&sounding, Instant::now());
+            self.refresh_score(new_column);
+        } else {
+            self.score.skip(&sounding);
+        }
         self.jam.played_chord = chord.clone();
         if self.current_page() == Page::Trainer {
             self.trainer_keys_changed(&sounding);
         }
         self.with_state(|s| {
             s.set_chord(chord.into());
-            s.set_notes_text(notes_text.into());
+            s.set_score_held(!sounding.is_empty());
             s.set_sustain(sustain);
-            s.set_staff_notes(model(staff));
-            s.set_ledger(model(ledger));
         });
+    }
+
+    /// Shows the current column; when it is new, the one before it moves to the past.
+    fn refresh_score(&self, new_column: bool) {
+        let german = self.store.state.german_note_names;
+        if new_column {
+            let past = self.score.past(german);
+            if let Some(last) = past.last() {
+                self.score_model.push(score_chord(last));
+            }
+            while self.score_model.row_count() > past.len() {
+                self.score_model.remove(0);
+            }
+        }
+        let current = self.score.current(german);
+        self.with_state(|s| {
+            s.set_score_empty(current.is_none());
+            s.set_score_now(current.as_ref().map(score_chord).unwrap_or_default());
+        });
+    }
+
+    /// Writes all names again after the naming of the notes changed.
+    fn refresh_score_names(&self) {
+        let german = self.store.state.german_note_names;
+        self.score_model.set_vec(self.score.past(german).iter().map(score_chord).collect::<Vec<_>>());
+        self.with_state(|s| s.set_note_names(model((0..12).map(|n| chord::note_name(n, german).into()).collect())));
+        self.refresh_score(false);
     }
 
     // ------------------------------------------------------------ learning: progress helpers
@@ -992,6 +1087,38 @@ impl App {
         lessons.iter().position(|l| self.lesson_progress(&l.key).0 != 2)
     }
 
+    /// Whether a course passes the search text and the status filter of the Learn page.
+    fn course_matches(&self, course: usize, progress: f32, done: usize) -> bool {
+        let c = &self.lib.courses[course];
+        let status = match self.learn_filter {
+            2 => (progress > 0.0 || done > 0) && done < c.lessons.len(),
+            3 => done == c.lessons.len(),
+            _ => true,
+        };
+        let query = self.learn_query.trim().to_lowercase();
+        status
+            && (query.is_empty()
+                || query.split_whitespace().all(|word| {
+                    c.title.to_lowercase().contains(word)
+                        || c.description.to_lowercase().contains(word)
+                        || c.lessons.iter().any(|l| l.title.to_lowercase().contains(word))
+                }))
+    }
+
+    fn learn_search(&mut self, text: &str) {
+        if self.learn_query != text {
+            self.learn_query = text.to_string();
+            self.refresh_courses();
+        }
+    }
+
+    fn learn_set_filter(&mut self, filter: i32) {
+        self.learn_filter = if (2..=3).contains(&filter) { filter } else { 0 };
+        let f = self.learn_filter;
+        self.with_state(|s| s.set_learn_filter(f));
+        self.refresh_courses();
+    }
+
     fn refresh_courses(&mut self) {
         // Tile ids are indices into `lib.courses`, so both sections open the right course.
         let tiles: Vec<(CourseType, Tile)> = self
@@ -999,60 +1126,55 @@ impl App {
             .courses
             .iter()
             .enumerate()
-            .map(|(i, c)| {
+            .filter_map(|(i, c)| {
                 let (progress, done) = self.course_progress(i);
+                if !self.course_matches(i, progress, done) {
+                    return None;
+                }
                 let (image, has_image) = image_or_default(&c.image);
+                let started = progress > 0.0 || done > 0;
+                let lessons = format!("{} {}", c.lessons.len(), tr("lessons", "Lektionen"));
                 let tile = Tile {
                     id: i as i32,
                     title: c.title.clone().into(),
-                    subtitle: format!("{done}/{} {}", c.lessons.len(), tr("lessons", "Lektionen")).into(),
+                    subtitle: if started { format!("{done} {} {lessons}", tr("of", "von")) } else { lessons }.into(),
                     image,
                     has_image,
                     icon: library::icon::LEARN,
                     color: library::color_for(&c.title),
                     progress,
-                    show_progress: true,
+                    show_progress: started,
                     badge: if done == c.lessons.len() { tr("✓ DONE", "✓ FERTIG").into() } else { SharedString::new() },
                     ..Default::default()
                 };
-                (c.kind, tile)
+                Some((c.kind, tile))
             })
             .collect();
         let section = |kind: CourseType| -> Vec<Tile> {
             tiles.iter().filter(|(k, _)| *k == kind).map(|(_, t)| t.clone()).collect()
         };
         let (courses, tutorials) = (section(CourseType::Course), section(CourseType::Tutorial));
-        let lesson_count: usize = self.lib.courses.iter().map(|c| c.lessons.len()).sum();
-        let done_count: usize = (0..self.lib.courses.len()).map(|i| self.course_progress(i).1).sum();
-        let percent = if lesson_count > 0 { done_count * 100 / lesson_count } else { 0 };
-        let stats = format!(
-            "{} {} · {} {} · {} {} · {} % {}",
-            courses.len(),
-            tr("courses", "Kurse"),
-            tutorials.len(),
-            tr("tutorials", "Tutorials"),
-            lesson_count,
-            tr("lessons", "Lektionen"),
-            percent,
-            tr("completed", "abgeschlossen")
-        );
+        let total = |kind: CourseType| self.lib.courses.iter().filter(|c| c.kind == kind).count() as i32;
+        let (course_count, tutorial_count) = (total(CourseType::Course), total(CourseType::Tutorial));
+        let filtered = self.learn_filter != 0 || !self.learn_query.trim().is_empty();
         self.with_state(|s| {
             s.set_courses(model(courses));
             s.set_tutorials(model(tutorials));
-            s.set_learn_stats(stats.into());
+            s.set_learn_filtered(filtered);
+            s.set_course_count(course_count);
+            s.set_tutorial_count(tutorial_count);
         });
         self.refresh_continue();
     }
 
+    /// Course and lesson to continue with.
+    fn continue_target(&self) -> Option<(usize, usize)> {
+        let (c, _) = self.lib.find_lesson(self.store.state.last_lesson.as_deref()?)?;
+        self.next_lesson_in(c).map(|l| (c, l))
+    }
+
     fn refresh_continue(&mut self) {
-        let target = self
-            .store
-            .state
-            .last_lesson
-            .as_deref()
-            .and_then(|k| self.lib.find_lesson(k))
-            .and_then(|(c, _)| self.next_lesson_in(c).map(|l| (c, l)));
-        let Some((c, l)) = target else {
+        let Some((c, l)) = self.continue_target() else {
             self.with_state(|s| s.set_has_continue(false));
             return;
         };
@@ -1261,6 +1383,15 @@ impl App {
                 format!("„{}“", path.file_stem().unwrap_or_default().to_string_lossy()),
                 tr("Delete", "Löschen"),
             ),
+            Confirm::DeleteRecording(path) => (
+                tr("Delete recording?", "Aufnahme löschen?"),
+                format!(
+                    "„{}“ – {}",
+                    path.file_name().unwrap_or_default().to_string_lossy(),
+                    tr("the file is deleted for good.", "die Datei wird endgültig gelöscht.")
+                ),
+                tr("Delete", "Löschen"),
+            ),
             Confirm::DiscardLoop(_) => (
                 tr("Discard unsaved loop?", "Ungespeicherten Loop verwerfen?"),
                 format!(
@@ -1288,7 +1419,7 @@ impl App {
         };
         let delete = matches!(
             target,
-            Confirm::DeleteLoop(_) | Confirm::ResetStats | Confirm::ResetAllProgress | Confirm::DiscardLoop(_)
+            Confirm::DeleteLoop(_) | Confirm::DeleteRecording(_) | Confirm::ResetStats | Confirm::ResetAllProgress | Confirm::DiscardLoop(_)
         );
         self.confirm = Some(target);
         self.release_screen_keys();
@@ -1310,6 +1441,7 @@ impl App {
         self.with_state(|s| s.set_confirm_open(false));
         match self.confirm.take() {
             Some(Confirm::DeleteLoop(path)) => self.loop_delete_file(&path),
+            Some(Confirm::DeleteRecording(path)) => self.recs_delete(&path),
             Some(Confirm::ResetLesson(l)) => self.reset_progress(Some(l)),
             Some(Confirm::ResetCourse) => self.reset_progress(None),
             Some(Confirm::ResetAllProgress) => self.reset_all_progress(),
@@ -1642,6 +1774,7 @@ impl App {
         self.store.save();
         self.with_state(|s| s.set_german_notes(german));
         self.refresh_keys();
+        self.refresh_score_names();
     }
 
     fn set_language(&mut self, lang: &str) {
@@ -1666,7 +1799,13 @@ impl App {
     }
 }
 
-/// Staff positions for the sounding notes (spelling matches the chord names).
+fn score_chord(column: &Written) -> ScoreChord {
+    let (root, suffix) = chord::split_symbol(&column.symbol);
+    let (notes, ledger) = staff_notes(column.notes);
+    ScoreChord { root: root.into(), suffix: suffix.into(), notes: model(notes), ledger: model(ledger) }
+}
+
+/// Staff positions for the given notes (spelling matches the chord names).
 fn staff_notes(notes: &[u8]) -> (Vec<StaffNote>, Vec<i32>) {
     // (letter index C=0..B=6, accidental 0/1 sharp/2 flat) per pitch class
     const SPELLING: [(i32, i32); 12] =
@@ -1675,13 +1814,20 @@ fn staff_notes(notes: &[u8]) -> (Vec<StaffNote>, Vec<i32>) {
     let mut ledger = Vec::new();
     let mut prev_step: Option<i32> = None;
     let mut prev_shift = false;
+    // Step of the last accidental in the column next to the notes.
+    let mut prev_accidental: Option<i32> = None;
     for &n in notes {
         let (letter, accidental) = SPELLING[(n % 12) as usize];
         let step = (n as i32 / 12 - 1) * 7 + letter;
         let shift = prev_step.is_some_and(|p| step - p <= 1) && !prev_shift;
         prev_step = Some(step);
         prev_shift = shift;
-        out.push(StaffNote { step, accidental, shift });
+        // Accidentals close to each other would overlap.
+        let accidental_shift = accidental != 0 && prev_accidental.is_some_and(|p| step - p < 5);
+        if accidental != 0 && !accidental_shift {
+            prev_accidental = Some(step);
+        }
+        out.push(StaffNote { step, accidental, accidental_shift, shift });
 
         if step == 28 {
             ledger.push(28);

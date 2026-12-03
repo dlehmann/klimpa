@@ -19,21 +19,30 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 
 ## Features
 
-- **Play**: pick a SoundFont and an instrument (picture tiles), favorites, live display of the
-  played notes on a keyboard and grand staff, chord detection, volume/reverb/chorus,
-  transpose and octave shift. The last sound is restored on start. A metronome (30–240 BPM,
+- **Home** (shown on start, or tap the Klimpa logo): a greeting that fits the time of day,
+  the lesson, chord level and scale to continue with, and the practice time of the last
+  seven days.
+- **Play**: pick a SoundFont and an instrument (picture tiles), favorites (shown above the SoundFonts, the star removes one), live display of the
+  played notes on a keyboard, chord detection, volume/reverb/chorus. A grand staff writes
+  down what you play: the current chord in big letters, the previous ones with their names
+  next to it.
+  The last sound is restored on start. A metronome (30–240 BPM,
   2/4, 3/4, 4/4 or 6/8, own volume) can be switched on, and everything you play can be
-  recorded, played back and exported as MIDI or WAV (to `exports/`); with the metronome on
+  recorded, played back and saved as MIDI or WAV (see *Recordings*); with the metronome on
   the recording starts at the bar line, so the MIDI file lines up with its bars.
 - **Jam Session**: choose a common chord progression (Pop I–V–vi–IV, 50s, 12-bar blues,
   jazz ii–V–I, Andalusian, …) in any key, a style (Pop, Rock, Ballad, Funk, Disco, Bossa
   Nova, Reggae, Swing, Blues shuffle) with matching drums, an accompaniment instrument and
   bass, each with its own volume. The current and next chord are shown and
   light up green when you play the right chord; the on-screen keyboard marks the chord
-  tones. Recording captures your playing together with the accompaniment (starting it if
-  needed) and exports it as MIDI (one track per part) or WAV.
+  tones. *Improvise* marks the notes that fit the accompaniment on the keyboard: pentatonic,
+  blues scale or the full scale of the key (minor progressions and the 12-bar blues use the
+  minor variants). Recording captures your playing together with the accompaniment
+  (starting it if needed) and saves it as MIDI (one track per part) or WAV.
 - **Learn**: video courses shown like a streaming service, with an optional description per
-  course, split into *Courses* and song *Tutorials* (set per folder in `course.json`). Progress is saved per lesson (resume where you stopped, reset per lesson, per
+  course, split into *Courses* and song *Tutorials* (set per folder in `course.json`). A
+  search field (title, description and lesson titles; tapping it opens the system's
+  on-screen keyboard) and the filters *Started* and *Completed* narrow both lists down. Progress is saved per lesson (resume where you stopped, reset per lesson, per
   course or for everything in *Setup*). Lessons can be marked as watched by hand, in the list and in the player. While
   watching you can play along with the last selected sound; the played chord is shown.
   Speed control (keeps the pitch) and A–B loop. The controls sit below the video, never on
@@ -42,6 +51,11 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   bar count-in, optional quantization), each with its own sound and volume, shown as tiles
   with a note preview; add drum tracks in the jam styles; mute or delete tracks. Saved loops
   have their own page with preview, sorting and WAV export.
+- **Recordings**: whenever a recording or loop is saved, Klimpa asks for a file name and
+  suggests one made of date, time and what was played, e.g.
+  `2026-12-03 18.42 Jam Bossa Nova in G-Dur`. All files go into `recordings/`; the
+  *Recordings* page lists them (newest first or A–Z, all/WAV/MIDI) and plays, renames and
+  deletes them. MIDI files are played with the General MIDI SoundFont.
 - **Chord trainer** (in *Learn*): eight levels from the chords you always need (C, F, G,
   Am, Dm, Em) to inversions, seventh chords, all 24 major and minor chords and rarer
   colours. Each level starts with a short explanation of how its chords are built, then
@@ -50,6 +64,17 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   stars. Klimpa shows the chord and its notes; the hint marks the keys with note names and
   fingering. A correct chord is praised with a little confetti, and after a level the
   matching chord progression can be started in the jam session.
+- **Scale trainer** (in *Learn*): 15 major and minor scales with their standard fingering
+  for the right and the left hand. Play the scale up and down one octave; the keyboard shows
+  the note names and fingers, the next key is marked and the places where the hand crosses
+  (thumb under, finger over) are highlighted. Afterwards Klimpa shows mistakes, time, notes
+  per minute and evenness, a bar chart of the distances from note to note and a tip, e.g.
+  when the crossings were slower than the rest. Up to three stars per scale and hand.
+- **Rhythm trainer** (in *Learn*): nine rhythms from quarter notes to syncopation,
+  offbeats, sixteenths, triplets and the son clave, each shown as blocks on a beat grid
+  with how to count it. Listen to it first (hand claps), then play it on any key with the
+  metronome after a one-bar count-in (optionally Klimpa taps along). Every note is judged:
+  hits, average deviation, whether you tend to rush or drag, and stars.
 - **Statistics**: practice time per day (playing and watching lessons), streak, totals,
   played notes and completed lessons; can be reset in *Setup*.
 - **Setup**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
@@ -109,7 +134,7 @@ The release binary is `target/release/klimpa`.
 ### Prepare a media folder
 
 Klimpa reads everything from one media folder. The repository folder itself works fine:
-it already contains the empty folders `soundfonts/`, `videos/`, `loops/` and `exports/`
+it already contains the empty folders `soundfonts/`, `videos/`, `loops/` and `recordings/`
 (only their `.gitkeep` is tracked, everything you put into them is ignored by git).
 
 ```sh
@@ -149,7 +174,7 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 │       │   └── 01 Lesson.jpg         # thumbnail = same name as the video (optional)
 │       └── ...
 ├── loops/                            # saved loops (written by the app)
-├── exports/                          # exported WAV files (written by the app)
+├── recordings/                       # saved MIDI and WAV files (written by the app)
 └── state.json                        # written by the app
 ```
 
@@ -199,7 +224,7 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 2. Edit `videos/<course>/course.json` in a text editor: move entries into the right
    order, turn an entry into `{ "file": "…", "title": "…" }` to give it a nicer title,
    add a `description` and set `type` to `"tutorial"` for song tutorials. Paths are relative to the course folder and use `/`.
-3. In Klimpa tap *Rescan media* in *Setup* (or restart the app) to load the changes.
+3. In Klimpa tap *Rescan* in *Setup* (or restart the app) to load the changes.
 
 The file must be valid JSON in UTF-8. If it cannot be read, Klimpa ignores it, prints
 `ignoring broken …/course.json` on the console and falls back to the natural order.
@@ -229,7 +254,7 @@ the order jpg, jpeg, png, webp is used.
   videos (needs `ffmpeg`), `tools/fetch_instrument_images.py soundfonts/` writes SoundFont
   covers and instrument pictures from Wikimedia Commons. Both keep existing pictures, so
   your own pictures are never overwritten (see `tools/README.md`).
-- Tap *Rescan media* in *Setup* after adding pictures.
+- Tap *Rescan* in *Setup* after adding pictures.
 
 ### Jam session and loop station sounds
 
@@ -239,10 +264,13 @@ jam session shows a hint. Loaded SoundFonts stay in memory only while they are n
 
 ### Loops and WAV export
 
-Loops are saved as JSON in `loops/` (one file per loop, named after the loop). *WAV* renders
-the loop offline at 48 kHz/16 bit into `exports/<name>.wav`. Two passes are rendered and
+Loops are saved as JSON in `loops/` (one file per loop). *Save* asks for a name the first
+time, *Load* opens the saved loops. *As WAV* renders
+the loop offline at 48 kHz/16 bit into `recordings/<name>.wav` (the name is asked for, the
+loop's name is suggested). Two passes are rendered and
 only the second is written, so the file contains the release and reverb tails of the
-previous pass and loops seamlessly.
+previous pass and loops seamlessly. Files that older versions wrote to `exports/` are moved
+to `recordings/` on start.
 
 ## Touch gestures
 

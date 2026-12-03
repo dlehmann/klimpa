@@ -11,5 +11,5 @@ __pycache__/
 !/soundfonts/.gitkeep
 /loops/*
 !/loops/.gitkeep
-/exports/*
-!/exports/.gitkeep
+/recordings/*
+!/recordings/.gitkeep

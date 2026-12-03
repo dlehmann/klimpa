@@ -164,6 +164,16 @@ pub fn format_duration(secs: u32, german: bool) -> String {
     }
 }
 
+/// Length of a streak, e.g. "4 days".
+pub fn format_streak(days: u32, german: bool) -> String {
+    match (days, german) {
+        (1, true) => "1 Tag".to_string(),
+        (n, true) => format!("{n} Tage"),
+        (1, false) => "1 day".to_string(),
+        (n, false) => format!("{n} days"),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

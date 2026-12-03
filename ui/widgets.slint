@@ -37,7 +37,7 @@ export struct PianoKey {
     pos: float,
     black: bool,
     on: bool,
-    // Tone of the current jam chord: 0 = no, 1 = chord tone, 2 = root.
+    // Jam hints: 0 = none, 1 = chord tone, 2 = chord root, 3 = scale tone, 4 = scale root.
     hint: int,
     // Note name shown on the key (chord trainer hints).
     label: string,
@@ -125,29 +125,96 @@ export struct LoopCard {
     bars: [float],
 }
 
+// A scale on the overview of the scale trainer.
+export struct ScaleCard {
+    id: int,
+    title: string,
+    notes: string,
+    stars-r: int,
+    stars-l: int,
+    // 0 = first steps, 1 = sharp keys, 2 = flat keys
+    group: int,
+    // Position inside the group.
+    col: int,
+    color: int,
+}
+
+// A note of the run in the scale trainer.
+export struct ScaleStep {
+    name: string,
+    finger: int,
+    // 0 = to come, 1 = played, 2 = next
+    state: int,
+    // The hand crosses (thumb under / finger over) to reach this note.
+    crossing: bool,
+}
+
+// Distance from one note to the next, relative to the mean distance.
+export struct ScaleBar {
+    value: float,
+    crossing: bool,
+}
+
+// A note or rest of a rhythm; x and w are fractions of the rhythm's length.
+export struct RhythmBlock {
+    x: float,
+    w: float,
+    rest: bool,
+    // -1 = not judged, 0 = on time, 1 = good, 2 = off
+    grade: int,
+}
+
+// A played note folded onto one pass of the rhythm.
+export struct RhythmMark {
+    x: float,
+    state: int,
+}
+
+// A file on the recordings page.
+export struct RecordingRow {
+    id: int,
+    title: string,
+    subtitle: string,
+    // 0 = WAV, 1 = MIDI
+    kind: int,
+    playing: bool,
+    progress: float,
+    time: string,
+}
+
 export struct StaffNote {
     step: int,
     // 0 = none, 1 = sharp, 2 = flat
     accidental: int,
+    // Further away from the note, next to another accidental.
+    accidental-shift: bool,
     shift: bool,
+}
+
+// Notes struck together and the chord symbol above them, split like "F♯" and "m7/A".
+export struct ScoreChord {
+    root: string,
+    suffix: string,
+    notes: [StaffNote],
+    ledger: [int],
 }
 
 export component Btn inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <bool> has-icon: false;
-    // 0 = normal, 1 = primary, 2 = danger outline, 3 = ghost (translucent), 4 = danger filled
+    // 0 = normal, 1 = primary, 2 = danger outline, 3 = on pictures, 4 = danger filled
     in property <int> kind: 0;
     in property <length> font-size: 15px;
     in property <length> pad: 18px;
     callback clicked;
 
-    min-height: 44px;
+    min-height: 48px;
     min-width: lay.preferred-width;
     border-radius: 12px;
-    background: kind == 1 ? Theme.accent : kind == 3 ? #0006 : kind == 4 ? Theme.red : Theme.panel2;
-    border-width: kind == 1 || kind == 4 ? 0 : 1px;
-    border-color: kind == 2 ? Theme.red.with-alpha(0.4) : Theme.line;
+    background: kind == 1 ? Theme.accent : kind == 3 ? #0006 : kind == 4 ? Theme.red : Theme.button;
+    border-width: kind == 2 ? 1px : 0;
+    border-color: Theme.red.with-alpha(0.4);
     opacity: ta.pressed ? 0.7 : 1.0;
 
     lay := HorizontalLayout {
@@ -329,11 +396,13 @@ export component TileGrid inherits Flickable {
     in property <length> cover-height: 140px;
     in property <bool> show-star: false;
     in property <length> gap: 16px;
+    // Reserves room for a progress bar, which single tiles may still hide.
+    in property <bool> progress-row: false;
     callback clicked(int);
     callback star-clicked(int);
 
-    property <length> tile-w: (self.width - (root.columns - 1) * root.gap) / root.columns;
-    property <length> tile-h: root.cover-height + (root.tiles[0].show-progress ? 72px : 62px);
+    out property <length> tile-w: (self.width - (root.columns - 1) * root.gap) / root.columns;
+    property <length> tile-h: root.cover-height + (root.progress-row ? 72px : 62px);
 
     content-height: Math.ceil(root.tiles.length / root.columns) * (root.tile-h + root.gap);
 
@@ -353,7 +422,10 @@ export component TileGrid inherits Flickable {
 // Horizontal strip of small favorite chips.
 export component ChipStrip inherits Flickable {
     in property <[Tile]> tiles;
+    // A star on each chip removes it from the favorites.
+    in property <bool> show-star: false;
     callback clicked(int);
+    callback star-clicked(int);
     height: 64px;
     content-width: row.preferred-width;
     row := HorizontalLayout {
@@ -383,71 +455,57 @@ export component ChipStrip inherits Flickable {
                     Text { text: t.title; font-size: 14px; font-weight: 700; color: Theme.text; }
                     Text { text: t.subtitle; font-size: 12px; color: Theme.dim; }
                 }
+                if root.show-star: Rectangle { width: 30px; }
             }
             TouchArea {
                 clicked => { root.clicked(i); }
             }
+            if root.show-star: Rectangle {
+                x: parent.width - 40px;
+                width: 36px;
+                Image { source: Icons.star-filled; colorize: Theme.accent; width: 22px; height: 22px; }
+                TouchArea { clicked => { root.star-clicked(i); } }
+            }
         }
     }
 }
 
-export component ValueSlider inherits VerticalLayout {
+// Wide bar to swipe over, with the label and the value inside.
+export component TouchSlider inherits Rectangle {
     in property <string> label;
     in property <float> value;
-    in property <color> fill: Theme.accent;
+    in property <length> font-size: 15px;
+    in property <color> fill: Theme.fill;
     callback changed(float);
-    spacing: 8px;
+    property <length> filled: self.width * clamp(root.value / 100, 0, 1);
+    height: 56px;
+    border-radius: 14px;
+    background: Theme.bg;
+    clip: true;
+    if root.value > 0: Rectangle {
+        x: 0;
+        width: root.filled;
+        background: root.fill;
+        Rectangle { x: parent.width - 3px; width: 3px; background: Theme.text; }
+    }
     HorizontalLayout {
-        Text { text: root.label; color: Theme.text; font-size: 14px; horizontal-stretch: 1; }
-        Text { text: Math.round(root.value); color: Theme.text; font-size: 14px; font-weight: 700; }
+        padding-left: 18px;
+        padding-right: 18px;
+        Text { text: root.label; color: Theme.text; font-size: root.font-size; vertical-alignment: center; horizontal-stretch: 1; }
+        Text { text: Math.round(root.value); color: Theme.text; font-size: root.font-size; font-weight: 700; vertical-alignment: center; }
     }
-    Rectangle {
-        height: 26px;
-        bar := ProgressBar {
-            height: 8px;
-            width: 100%;
-            value: root.value / 100;
-            fill: root.fill;
-        }
-        Rectangle {
-            x: bar.width * clamp(root.value / 100, 0, 1) - self.width / 2;
-            width: 20px;
-            height: 20px;
-            border-radius: 10px;
-            background: white;
-        }
-        TouchArea {
-            pointer-event(e) => {
-                if e.kind == PointerEventKind.down {
-                    root.changed(clamp(self.mouse-x / self.width * 100, 0, 100));
-                }
+    TouchArea {
+        pointer-event(e) => {
+            if e.kind == PointerEventKind.down {
+                root.changed(clamp(self.mouse-x / self.width * 100, 0, 100));
             }
-            moved => {
-                if self.pressed {
-                    root.changed(clamp(self.mouse-x / self.width * 100, 0, 100));
-                }
+        }
+        moved => {
+            if self.pressed {
+                root.changed(clamp(self.mouse-x / self.width * 100, 0, 100));
             }
         }
     }
-}
-
-export component Stepper inherits HorizontalLayout {
-    in property <string> label;
-    in property <int> value;
-    callback changed(int);
-    spacing: 8px;
-    alignment: stretch;
-    Text { text: root.label; color: Theme.text; font-size: 14px; vertical-alignment: center; horizontal-stretch: 1; }
-    Btn { text: "−"; pad: 0; width: 48px; clicked => { root.changed(-1); } }
-    Text {
-        text: root.value > 0 ? "+" + root.value : root.value;
-        width: 34px;
-        horizontal-alignment: center;
-        vertical-alignment: center;
-        font-weight: 700;
-        color: Theme.text;
-    }
-    Btn { text: "+"; pad: 0; width: 48px; clicked => { root.changed(1); } }
 }
 
 // 88-key keyboard; keys are ordered white keys first, then black keys (drawn on top).
@@ -459,6 +517,8 @@ export component PianoKeyboard inherits Rectangle {
     // Visible range in white keys from A0 (default: all 88 keys).
     in property <float> first-white: 0;
     in property <float> white-count: 52;
+    // Names of the twelve notes, shown on the pressed keys.
+    in property <[string]> note-names;
     // Label every C with its octave (C3, C4, …).
     in property <bool> show-octaves;
     // Window position, size and visible range of the keyboard.
@@ -491,11 +551,15 @@ export component PianoKeyboard inherits Rectangle {
             ? (k.black ? @linear-gradient(180deg, #ff8f9b 0%, #c7303f 100%) : @linear-gradient(180deg, #ffb3bb 0%, #ff5d6c 100%))
             : k.on
             ? (k.black ? @linear-gradient(180deg, #ffcf6a 0%, #c77c00 100%) : @linear-gradient(180deg, #ffd27a 0%, #f5a524 100%))
+            : k.hint == 4
+            ? (k.black ? @linear-gradient(180deg, #a48bff 0%, #5b3fd6 100%) : @linear-gradient(180deg, #b9a6ff 0%, #8a6cff 100%))
+            : k.hint == 3
+            ? (k.black ? @linear-gradient(180deg, #7d6bc4 0%, #3f3380 100%) : @linear-gradient(180deg, #e3dcff 0%, #c4b5ff 100%))
             : k.hint == 2
             ? (k.black ? @linear-gradient(180deg, #c9ccd3 0%, #8c919b 100%) : @linear-gradient(180deg, #b4b9c2 0%, #8f95a0 100%))
             : k.hint == 1
             ? (k.black ? @linear-gradient(180deg, #a9adb5 0%, #6f747d 100%) : @linear-gradient(180deg, #d3d6dc 0%, #b0b5be 100%))
-            : (k.black ? @linear-gradient(180deg, #3a3a3a 0%, #0a0a0a 100%) : @linear-gradient(180deg, #f7f7f7 0%, #d4d4d4 100%));
+            : (k.black ? @linear-gradient(180deg, #111111 0%, #2b2b2e 88%, #48484c 89%, #48484c 100%) : @linear-gradient(180deg, #e2e2e0 0%, #fafaf8 70%, #fafaf8 96%, #c9c9c6 97%, #c9c9c6 100%));
         // Finger number above the note name.
         if k.finger > 0: Rectangle {
             y: parent.height - (k.label != "" ? 50px : 30px);
@@ -510,6 +574,14 @@ export component PianoKeyboard inherits Rectangle {
             text: k.label;
             color: k.black ? white : #222;
             font-size: k.black ? 11px : 14px;
+            font-weight: 800;
+            horizontal-alignment: center;
+        }
+        if k.on && k.label == "" && root.note-names.length > 0: Text {
+            y: parent.height - (k.black ? 22px : 30px);
+            text: root.note-names[Math.mod(k.note, 12)];
+            color: #16110a;
+            font-size: k.black ? 11px : 16px;
             font-weight: 800;
             horizontal-alignment: center;
         }
@@ -538,34 +610,84 @@ export component PianoKeyboard inherits Rectangle {
     }
 }
 
-// A row of selectable chips (single choice).
-export component ChoiceRow inherits Flickable {
-    in property <[Tile]> items;
-    in property <bool> show-subtitle: false;
-    callback clicked(int);
-    height: root.show-subtitle ? 64px : 48px;
-    // A Flickable would otherwise be no wider than its content.
-    max-width: 100000px;
-    horizontal-stretch: 1;
-    content-width: row.preferred-width;
+// Tab with an item count; place several next to each other on a separator line.
+export component TabButton inherits Rectangle {
+    in property <string> text;
+    in property <int> count;
+    in property <bool> active;
+    callback clicked;
+    width: row.preferred-width;
+    background: ta.pressed ? #ffffff10 : transparent;
     row := HorizontalLayout {
+        padding-left: 26px;
+        padding-right: 26px;
         spacing: 10px;
+        Text { text: root.text; font-size: 19px; font-weight: 700; color: root.active ? Theme.text : Theme.dim; vertical-alignment: center; }
+        Text { text: root.count; font-size: 14px; font-weight: 600; color: root.active ? Theme.accent : Theme.dim; vertical-alignment: center; }
+    }
+    if root.active: Rectangle {
+        y: parent.height - self.height;
+        height: 4px;
+        border-top-left-radius: 4px;
+        border-top-right-radius: 4px;
+        background: Theme.accent;
+    }
+    ta := TouchArea { clicked => { root.clicked(); } }
+}
+
+// Switch between a few exclusive options, e.g. filters.
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> items;
+    in property <int> current;
+    // The other options cannot be chosen at the moment.
+    in property <bool> locked;
+    callback selected(int);
+    height: 48px;
+    width: row.preferred-width;
+    border-radius: 12px;
+    background: Theme.button;
+    row := HorizontalLayout {
+        padding: 4px;
         for t[i] in root.items: Rectangle {
-            width: col.preferred-width;
-            border-radius: 12px;
-            background: t.active ? Theme.accent : Theme.panel2;
-            border-width: 1px;
-            border-color: t.active ? Theme.accent : Theme.line;
-            col := VerticalLayout {
-                padding-left: 16px;
-                padding-right: 16px;
-                alignment: center;
-                Text { text: t.title; font-size: 15px; font-weight: 700; color: t.active ? #111 : Theme.text; horizontal-alignment: center; }
-                if root.show-subtitle: Text { text: t.subtitle; font-size: 12px; color: t.active ? #333 : Theme.dim; horizontal-alignment: center; }
-            }
-            TouchArea { clicked => { root.clicked(i); } }
+            width: max(48px, label.preferred-width + 32px);
+            border-radius: 9px;
+            background: root.current == i ? Theme.fill : ta.pressed ? #ffffff10 : transparent;
+            label := Text { text: t; font-size: 15px; font-weight: 600; color: root.current == i ? Theme.text : Theme.dim; opacity: root.locked && root.current != i ? 0.4 : 1; }
+            ta := TouchArea { clicked => { root.selected(i); } }
         }
     }
+}
+
+// On/off switch with a label in front.
+export component ToggleSwitch inherits Rectangle {
+    in property <string> text;
+    in property <bool> on;
+    callback toggled();
+    height: 48px;
+    width: row.preferred-width;
+    row := HorizontalLayout {
+        padding-left: 8px;
+        spacing: 10px;
+        Text { text: root.text; font-size: 15px; font-weight: 600; color: Theme.text; vertical-alignment: center; }
+        Rectangle {
+            width: 50px;
+            height: 28px;
+            y: (parent.height - self.height) / 2;
+            border-radius: 14px;
+            background: root.on ? Theme.accent : Theme.line;
+            animate background { duration: 150ms; }
+            Rectangle {
+                x: root.on ? parent.width - self.width - 3px : 3px;
+                y: 3px;
+                width: 22px;
+                height: 22px;
+                border-radius: 11px;
+                background: white;
+                animate x { duration: 150ms; easing: ease-out; }
+            }
+        }
+    }
+    TouchArea { clicked => { root.toggled(); } }
 }
 
 // Small toggle button with an icon.
@@ -575,11 +697,9 @@ export component IconToggle inherits Rectangle {
     in property <string> text;
     callback clicked;
     min-width: lay.preferred-width;
-    height: 44px;
+    height: 48px;
     border-radius: 12px;
-    background: root.on ? Theme.accent : Theme.panel2;
-    border-width: root.on ? 0 : 1px;
-    border-color: Theme.line;
+    background: root.on ? Theme.accent : Theme.button;
     opacity: ta.pressed ? 0.7 : 1;
     lay := HorizontalLayout {
         padding-left: 14px;
@@ -592,53 +712,162 @@ export component IconToggle inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// Grand staff (treble + bass) showing the given notes as a chord.
-export component Staff inherits Rectangle {
-    in property <[StaffNote]> notes;
-    in property <[int]> ledger;
-    // Visible diatonic steps (C0 = 0, middle C = 28).
-    property <int> top-step: 46;
-    property <int> bottom-step: 10;
-    property <length> half: self.height / (root.top-step - root.bottom-step);
-    property <length> cx: self.width / 2;
+// Vertical positions on the grand staff.
+global StaffGrid {
+    // Distance from the top line. Diatonic steps: C0 = 0, middle C = 28. Whole pixels keep the lines equally thick.
+    pure public function y(step: int, gap: length) -> length {
+        return Math.round(((38 - step) / 2 + (step < 28 ? 2 : 0)) * gap / 1px) * 1px;
+    }
+}
+
+// The notes of one column with ledger lines and accidentals; `cx` is the middle of the note heads.
+component ScoreNotes inherits Rectangle {
+    in property <ScoreChord> chord;
+    in property <length> gap;
+    in property <length> top;
+    in property <length> cx;
+    in property <color> ink;
+    for s in root.chord.ledger: Rectangle {
+        x: root.cx - 1.15 * root.gap;
+        y: root.top + StaffGrid.y(s, root.gap);
+        width: 2.3 * root.gap;
+        height: root.gap > 20px ? 2px : 1px;
+        background: Theme.dim;
+    }
+    for n in root.chord.notes: Rectangle {
+        x: root.cx + (n.shift ? 1.35 * root.gap : 0px) - self.width / 2;
+        y: root.top + StaffGrid.y(n.step, root.gap) - self.height / 2 + 1px;
+        width: 1.45 * root.gap;
+        height: 1.1 * root.gap;
+        Image { width: 100%; height: 100%; source: Icons.notehead; colorize: root.ink; }
+        if n.accidental != 0: Text {
+            x: ((n.shift ? -2.7 : -1.35) - (n.accidental-shift ? 0.85 : 0)) * root.gap;
+            y: (parent.height - self.height) / 2;
+            text: n.accidental == 1 ? "♯" : "♭";
+            font-size: 1.7 * root.gap;
+            color: root.ink;
+        }
+    }
+}
+
+// Chord symbol with a smaller suffix on the same baseline, which is at `baseline`.
+component ChordSymbol inherits Rectangle {
+    in property <ScoreChord> chord;
+    in property <length> size;
+    in property <float> suffix-scale: 0.46;
+    in property <color> ink: Theme.text;
+    in property <length> baseline;
+    width: row.preferred-width;
+    height: row.preferred-height;
+    y: root.baseline + abs(base.font-metrics.descent) - self.height;
+    row := HorizontalLayout {
+        base := Text { text: root.chord.root; font-size: root.size; font-weight: 800; color: root.ink; }
+        VerticalLayout {
+            alignment: end;
+            padding-left: root.size * 0.03;
+            padding-bottom: abs(base.font-metrics.descent) - abs(small.font-metrics.descent);
+            small := Text { text: root.chord.suffix; font-size: root.size * root.suffix-scale; font-weight: 800; color: root.ink; }
+        }
+    }
+}
+
+// Grand staff that writes down what is played: the current notes at a fixed place with their
+// chord in big letters, everything before them to the left.
+export component ScoreView inherits Rectangle {
+    in property <[ScoreChord]> past;
+    in property <ScoreChord> now;
+    // Nothing was played yet.
+    in property <bool> empty;
+    // The current notes are still held.
+    in property <bool> held;
+    in property <string> placeholder;
+    out property <length> now-x: Math.round(self.width * 0.66 / 1px) * 1px;
+    property <length> gap: self.height / 27.5;
+    property <length> top: Math.round((self.height - 15.2 * root.gap) / 1px) * 1px;
+    property <length> baseline: root.top - 2.6 * root.gap;
+    clip: true;
 
     for s in [18, 20, 22, 24, 26, 30, 32, 34, 36, 38]: Rectangle {
         x: 0;
-        y: (root.top-step - s) * root.half;
+        y: root.top + StaffGrid.y(s, root.gap);
         width: root.width;
-        height: 1.2px;
-        background: Theme.dim;
+        height: root.gap > 20px ? 2px : 1px;
+        background: Theme.dim.with-alpha(0.75);
     }
-    // Brace line on the left.
-    Rectangle {
-        x: 0;
-        y: (root.top-step - 38) * root.half;
-        width: 2px;
-        height: (38 - 18) * root.half;
-        background: Theme.dim;
+    Image {
+        x: 1.3 * root.gap;
+        y: root.top - 1.44 * root.gap;
+        width: 2.47 * root.gap;
+        height: 7 * root.gap;
+        source: Icons.clef-treble;
+        colorize: Theme.text;
+        image-fit: contain;
     }
-    for s in root.ledger: Rectangle {
-        x: root.cx - root.half * 2.4;
-        y: (root.top-step - s) * root.half;
-        width: root.half * 4.8;
-        height: 1.2px;
-        background: Theme.dim;
+    Image {
+        x: 1.3 * root.gap;
+        y: root.top + StaffGrid.y(26, root.gap);
+        width: 2.79 * root.gap;
+        height: 3.22 * root.gap;
+        source: Icons.clef-bass;
+        colorize: Theme.text;
+        image-fit: contain;
     }
-    for n in root.notes: Rectangle {
-        property <length> nx: root.cx + (n.shift ? root.half * 2.3 : 0);
-        x: self.nx - self.width / 2;
-        y: (root.top-step - n.step) * root.half - self.height / 2;
-        width: root.half * 2.6;
-        height: root.half * 2;
-        border-radius: self.height / 2;
-        background: Theme.accent;
-        if n.accidental != 0: Text {
-            x: -root.half * 2.4;
-            y: (parent.height - self.height) / 2;
-            text: n.accidental == 1 ? "♯" : "♭";
-            font-size: root.half * 3;
-            color: Theme.accent;
+
+    if root.empty: Text {
+        x: 6 * root.gap;
+        y: root.baseline - self.height + abs(self.font-metrics.descent);
+        text: root.placeholder;
+        font-size: 4.4 * root.gap;
+        font-weight: 700;
+        color: Theme.dim;
+    }
+
+    // Aligned to the right, so older columns move out on the left.
+    columns := HorizontalLayout {
+        x: root.now-x - self.width;
+        y: 0;
+        width: self.preferred-width;
+        height: root.height;
+        for c in root.past: Rectangle {
+            width: c.root == "" ? 3.2 * root.gap : max(5.6 * root.gap, symbol.width + 1.4 * root.gap);
+            // Columns that would touch the clefs are hidden.
+            visible: columns.x + self.x > 5 * root.gap;
+            symbol := ChordSymbol {
+                x: 0;
+                chord: c;
+                size: 1.75 * root.gap;
+                suffix-scale: 0.72;
+                baseline: root.baseline;
+                ink: Theme.text.mix(Theme.dim, 0.4);
+            }
+            ScoreNotes {
+                chord: c;
+                gap: root.gap;
+                top: root.top;
+                cx: 1.8 * root.gap;
+                ink: Theme.text;
+            }
         }
+    }
+
+    // Long symbols such as "F♯m(maj7)/A" get smaller; this one has the full size and is only measured.
+    full := ChordSymbol { visible: false; chord: root.now; size: 9.6 * root.gap; }
+    ChordSymbol {
+        x: root.now-x;
+        chord: root.now;
+        size: full.size * min(1, (root.width - root.now-x - 1.5 * root.gap) / max(1px, full.width));
+        baseline: root.baseline;
+    }
+    ScoreNotes {
+        x: root.now-x;
+        y: 0;
+        width: root.width - root.now-x;
+        height: root.height;
+        chord: root.now;
+        gap: root.gap;
+        top: root.top;
+        cx: 2.6 * root.gap;
+        ink: root.held ? Theme.accent : Theme.text;
     }
 }
 
@@ -647,4 +876,82 @@ export component SectionLabel inherits Text {
     font-weight: 700;
     letter-spacing: 1px;
     color: Theme.dim;
+}
+
+// Text field for touch screens. A real text input, so the system's on-screen keyboard
+// opens when it is tapped. Bind `text` two-way; every change is reported with `edited`.
+// Keeps the screen keyboard of the desktop informed about the focused text field (see src/osk.rs).
+export global TextFocus {
+    // Called regularly while a field has the focus: text, cursor and anchor (byte offsets), field area.
+    callback tick(string, int, int, length, length, length, length);
+}
+
+export component TouchField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <image> icon;
+    in property <bool> has-icon;
+    in property <bool> clearable: true;
+    callback edited(string);
+    callback accepted();
+    public function focus-field() { input.focus(); }
+    height: 48px;
+    border-radius: 12px;
+    background: Theme.panel2;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.accent : Theme.line;
+    TouchArea { clicked => { input.focus(); } }
+    Timer {
+        interval: 40ms;
+        running: input.has-focus;
+        triggered => {
+            TextFocus.tick(input.text, input.cursor-position-byte-offset, input.anchor-position-byte-offset, root.absolute-position.x, root.absolute-position.y, root.width, root.height);
+        }
+    }
+    HorizontalLayout {
+        padding-left: 14px;
+        padding-right: 6px;
+        spacing: 10px;
+        if root.has-icon: Image {
+            source: root.icon;
+            colorize: Theme.dim;
+            width: 20px;
+            height: 20px;
+            y: (parent.height - self.height) / 2;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            if root.text == "": Text {
+                width: parent.width;
+                text: root.placeholder;
+                color: Theme.dim;
+                font-size: 17px;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            input := TextInput {
+                width: parent.width;
+                height: parent.height;
+                text <=> root.text;
+                single-line: true;
+                font-size: 17px;
+                color: Theme.text;
+                selection-background-color: Theme.accent2;
+                vertical-alignment: center;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(); }
+            }
+        }
+        if root.clearable && root.text != "": Rectangle {
+            width: 40px;
+            Image { source: Icons.close; colorize: Theme.dim; width: 16px; height: 16px; }
+            TouchArea {
+                clicked => {
+                    root.text = "";
+                    root.edited("");
+                    input.focus();
+                }
+            }
+        }
+    }
 }

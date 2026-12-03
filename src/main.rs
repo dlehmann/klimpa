@@ -1,11 +1,17 @@
 mod app;
 mod chord;
+mod greeting;
 mod i18n;
 mod jam;
 mod library;
 mod looper;
 mod midi;
+mod osk;
 mod recorder;
+mod recordings;
+mod rhythm;
+mod scales;
+mod score;
 mod seq;
 mod sf2;
 mod stats;
@@ -54,6 +60,7 @@ fn main() -> anyhow::Result<()> {
         use slint::winit_030::WinitWindowAccessor;
         ui.window().on_winit_window_event(app::winit_event);
     }
+    osk::connect(&ui);
     app::setup(&ui, args.root);
     ui.run()?;
     app::shutdown();

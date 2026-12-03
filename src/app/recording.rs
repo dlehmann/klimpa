@@ -1,15 +1,18 @@
 //! Free recording on the play page and in the jam session: record, play back, export as
 //! MIDI or WAV.
 
+use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, channel};
 use std::time::Instant;
 
+use super::recordings_page::SaveTarget;
 use super::{App, Confirm, SeqMode, with_app};
 use crate::AppState;
 use crate::Page;
 use crate::i18n::tr;
-use crate::looper::{self, RenderMix, TapEvent, TapKind};
+use crate::looper::{RenderMix, TapEvent, TapKind};
 use crate::recorder::{self, Playback, Recorder, Take};
+use crate::recordings::FileKind;
 use crate::seq::{Ev, Kind};
 
 const CC_SUSTAIN: u8 = 64;
@@ -71,8 +74,8 @@ pub fn connect(s: &AppState) {
     }
     cb!(on_rec_toggle, |source| |app: &mut App| app.rec_toggle(RecSource::from_index(source)));
     cb!(on_rec_play, | | |app: &mut App| app.rec_play());
-    cb!(on_rec_export_midi, | | |app: &mut App| app.rec_export_midi());
-    cb!(on_rec_export_wav, | | |app: &mut App| app.rec_export_wav());
+    cb!(on_rec_export_midi, | | |app: &mut App| app.rec_export(FileKind::Midi));
+    cb!(on_rec_export_wav, | | |app: &mut App| app.rec_export(FileKind::Wav));
     cb!(on_rec_discard, | | |app: &mut App| app.ask_confirm(Confirm::DiscardTake));
 }
 
@@ -144,10 +147,33 @@ impl App {
             self.rec.take = None;
             self.show_message(tr("Nothing was played – nothing recorded", "Nichts gespielt – nichts aufgenommen"));
         } else {
-            self.rec.name = format!("{} {}", tr("Recording", "Aufnahme"), chrono::Local::now().format("%Y-%m-%d %H-%M-%S"));
+            self.rec.name = self.rec_suggested_name();
             self.rec.take = Some(take);
         }
         self.rec_refresh();
+    }
+
+    /// File name suggestion for a take: date and time, then what was played, e.g.
+    /// "2026-12-03 18.42 Yamaha Grand" or "2026-12-03 18.42 Jam Bossa Nova in G-Dur".
+    fn rec_suggested_name(&self) -> String {
+        let stamp = super::recordings_page::name_stamp();
+        match self.rec.source {
+            RecSource::Jam => {
+                let j = &self.store.state.jam;
+                let german = self.store.state.german_note_names;
+                let style = crate::jam::STYLES.get(j.style).map_or("", |s| if crate::i18n::is_german() { s.name_de } else { s.name_en });
+                let minor = crate::jam::PROGRESSIONS.get(j.progression).is_some_and(|p| p.minor);
+                let key = crate::jam::key_name(j.key % 12, minor, german);
+                format!("{stamp} Jam {style} {} {key}", tr("in", "in"))
+            }
+            RecSource::Play => {
+                let instrument = self.store.state.last_sound.as_ref().and_then(|s| {
+                    let sf = &self.lib.soundfonts[self.lib.soundfont_index(&s.soundfont)?];
+                    sf.instruments.iter().find(|i| i.bank == s.bank && i.program == s.program).map(|i| i.name.clone())
+                });
+                format!("{stamp} {}", instrument.unwrap_or_else(|| tr("Recording", "Aufnahme")))
+            }
+        }
     }
 
     /// Moves captured events into the recorder.
@@ -274,6 +300,7 @@ impl App {
             SeqMode::Jam => self.jam_stop(),
             SeqMode::Metronome => self.metro_stop(),
             SeqMode::Loop => self.loop_stop(),
+            SeqMode::Rhythm => self.rhythm_stop(),
             SeqMode::Idle => {}
         }
         self.rec.playback = Some(Playback::start(take, synth, || {
@@ -292,7 +319,13 @@ impl App {
 
     fn rec_playback_done(&mut self) {
         self.rec.playback = None;
-        // Give the live sound back to channel 0 and reset the accompaniment volumes.
+        self.restore_live_sound();
+        self.rec_refresh();
+    }
+
+    /// Gives the live sound back to channel 0 and resets the accompaniment volumes after a
+    /// take or MIDI file was played.
+    pub(super) fn restore_live_sound(&mut self) {
         if let Some(synth) = self.synth.clone() {
             if let Some(sound) = self.store.state.last_sound.clone() {
                 if let Some(i) = self.lib.soundfont_index(&sound.soundfont) {
@@ -304,30 +337,38 @@ impl App {
             }
             self.apply_mixer();
         }
-        self.rec_refresh();
     }
 
     // ------------------------------------------------------------ export
 
-    fn rec_export_midi(&mut self) {
+    /// Asks for a file name, then saves the take (see `rec_write_midi`/`rec_write_wav`).
+    fn rec_export(&mut self, kind: FileKind) {
+        if self.rec.take.is_none() || self.rec.exporting {
+            return;
+        }
+        let name = self.rec.name.clone();
+        self.open_save(SaveTarget::Take(kind), name);
+    }
+
+    pub(super) fn rec_write_midi(&mut self, title: &str, out: PathBuf) {
         let Some(take) = &self.rec.take else { return };
-        let out = looper::exports_dir(&self.root).join(format!("{}.mid", looper::file_stem(&self.rec.name)));
-        match recorder::export_midi(take, &self.rec.name, &out) {
-            Ok(()) => self.show_message(format!("{} {}", tr("MIDI saved:", "MIDI gespeichert:"), out.display())),
+        self.rec.name = title.to_string();
+        match recorder::export_midi(take, title, &out) {
+            Ok(()) => self.saved_message(&out),
             Err(e) => self.show_message(format!("{}: {e:#}", tr("Export failed", "Export fehlgeschlagen"))),
         }
     }
 
-    fn rec_export_wav(&mut self) {
+    pub(super) fn rec_write_wav(&mut self, title: &str, out: PathBuf) {
         if self.rec.exporting {
             return;
         }
         let Some(take) = self.rec.take.clone() else { return };
+        self.rec.name = title.to_string();
         let m = &self.store.state.mixer;
         let mix = RenderMix { volume: m.volume, reverb: m.reverb, chorus: m.chorus };
-        let out = looper::exports_dir(&self.root).join(format!("{}.wav", looper::file_stem(&self.rec.name)));
         self.rec.exporting = true;
-        let text = format!("{} „{}“ …", tr("Exporting", "Exportiere"), self.rec.name);
+        let text = format!("{} „{title}“ …", tr("Exporting", "Exportiere"));
         self.with_state(|s| {
             s.set_loading(true);
             s.set_loading_text(text.into());
@@ -339,7 +380,7 @@ impl App {
                     app.rec.exporting = false;
                     app.with_state(|s| s.set_loading(false));
                     match result {
-                        Ok(path) => app.show_message(format!("{} {}", tr("WAV saved:", "WAV gespeichert:"), path.display())),
+                        Ok(path) => app.saved_message(&path),
                         Err(e) => app.show_message(format!("{}: {e}", tr("Export failed", "Export fehlgeschlagen"))),
                     }
                 });
