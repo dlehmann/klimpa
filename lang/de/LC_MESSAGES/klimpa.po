@@ -466,3 +466,9 @@ msgstr "Tutorials"
 
 msgid "No tutorials found. Mark a folder with \"type\": \"tutorial\" in its course.json."
 msgstr "Keine Tutorials gefunden. Kennzeichne einen Ordner mit \"type\": \"tutorial\" in seiner course.json."
+
+msgid "All courses"
+msgstr "Alle Kurse"
+
+msgid "All tutorials"
+msgstr "Alle Tutorials"

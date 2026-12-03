@@ -57,6 +57,8 @@ export global AppState {
     in property <Tile> course;
     in property <string> course-stats;
     in property <string> course-description;
+    // The open course is a tutorial (decides the label of the back button).
+    in property <bool> course-is-tutorial;
     in property <[LessonRow]> lessons;
     in property <length> lessons-scroll-y;
     in property <bool> has-continue;
@@ -218,6 +220,8 @@ export global AppState {
     callback keyboard-pointer(int, length, length);
 
     callback open-course(int);
+    // Back from a course to the Learn page, on the tab the course belongs to.
+    callback back-to-learn();
     callback continue-learning();
     callback play-lesson(int);
     callback ask-reset-lesson(int);
@@ -1302,6 +1306,17 @@ component CoursePage inherits HorizontalLayout {
     VerticalLayout {
         width: 300px;
         spacing: 6px;
+        HorizontalLayout {
+            alignment: start;
+            padding-bottom: 8px;
+            Btn {
+                kind: 0;
+                text: AppState.course-is-tutorial ? @tr("All tutorials") : @tr("All courses");
+                icon: Icons.back;
+                has-icon: true;
+                clicked => { AppState.back-to-learn(); }
+            }
+        }
         Cover {
             height: 170px;
             border-radius: Theme.radius;

@@ -346,6 +346,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_keyboard_rect, |x, y, w, h, first, count| |app: &mut App| app.kb.set_rect(x, y, w, h, first, count));
     on!(s, on_keyboard_pointer, |kind, x, y| |app: &mut App| app.keyboard_pointer(kind, x, y));
     on!(s, on_open_course, |i| |app: &mut App| app.open_course(i as usize));
+    on!(s, on_back_to_learn, | | |app: &mut App| app.back_to_learn());
     on!(s, on_continue_learning, | | |app: &mut App| app.continue_learning());
     on!(s, on_play_lesson, |i| |app: &mut App| app.play_lesson_in_current_course(i as usize));
     on!(s, on_ask_reset_lesson, |i| |app: &mut App| app.ask_confirm(Confirm::ResetLesson(i as usize)));
@@ -1084,6 +1085,17 @@ impl App {
         }
     }
 
+    fn back_to_learn(&mut self) {
+        let tutorial = self.course.and_then(|c| self.lib.courses.get(c)).is_some_and(|c| c.kind == CourseType::Tutorial);
+        self.with_state(|s| s.set_learn_tab(if tutorial { 1 } else { 0 }));
+        // Coming from the Learn page: step back instead of stacking it up in the history.
+        if self.history.last() == Some(&Page::Courses) {
+            self.go_back();
+        } else {
+            self.navigate(Page::Courses, false);
+        }
+    }
+
     fn refresh_course(&mut self) {
         let Some(ci) = self.course.filter(|&c| c < self.lib.courses.len()) else { return };
         let course = &self.lib.courses[ci];
@@ -1170,7 +1182,9 @@ impl App {
         };
         let stats = format!("{} {} · {done} {}", course.lessons.len(), tr("lessons", "Lektionen"), tr("completed", "abgeschlossen"));
         let description = course.description.clone();
+        let is_tutorial = course.kind == CourseType::Tutorial;
         self.with_state(|s| {
+            s.set_course_is_tutorial(is_tutorial);
             s.set_lessons(model(rows));
             s.set_lessons_scroll_y(scroll_y);
             s.set_course(header);
