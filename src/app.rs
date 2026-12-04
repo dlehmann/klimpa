@@ -13,6 +13,7 @@ mod stats_page;
 mod trainer_page;
 
 use std::cell::RefCell;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::rc::Rc;
 use std::sync::Arc;
@@ -41,6 +42,8 @@ const SPEEDS: [f64; 4] = [1.0, 0.75, 0.5, 1.25];
 
 thread_local! {
     static APP: RefCell<Option<App>> = const { RefCell::new(None) };
+    /// Decoded cover images. Decoding all of them takes long enough to freeze the window.
+    static COVERS: RefCell<HashMap<PathBuf, (Image, bool)>> = RefCell::default();
 }
 
 /// Runs `f` with the app controller (UI thread only).
@@ -494,6 +497,12 @@ fn image_or_default(path: &Option<PathBuf>) -> (Image, bool) {
     }
 }
 
+/// Like `image_or_default`, but decodes every file only once. For covers that are shown again and again.
+fn cover(path: &Option<PathBuf>) -> (Image, bool) {
+    let Some(file) = path else { return Default::default() };
+    COVERS.with_borrow_mut(|covers| covers.entry(file.clone()).or_insert_with(|| image_or_default(path)).clone())
+}
+
 fn model<T: Clone + 'static>(items: Vec<T>) -> ModelRc<T> {
     ModelRc::new(VecModel::from(items))
 }
@@ -774,7 +783,7 @@ impl App {
     fn sound_tile(&self, sound: &SoundRef, id: usize) -> Option<Tile> {
         let sf = &self.lib.soundfonts[self.lib.soundfont_index(&sound.soundfont)?];
         let inst = sf.instruments.iter().find(|i| i.bank == sound.bank && i.program == sound.program)?;
-        let (image, has_image) = image_or_default(if inst.image.is_some() { &inst.image } else { &sf.image });
+        let (image, has_image) = cover(if inst.image.is_some() { &inst.image } else { &sf.image });
         Some(Tile {
             id: id as i32,
             title: inst.name.clone().into(),
@@ -797,7 +806,7 @@ impl App {
             .iter()
             .enumerate()
             .map(|(i, sf)| {
-                let (image, has_image) = image_or_default(&sf.image);
+                let (image, has_image) = cover(&sf.image);
                 let active = current_sf.as_deref() == Some(sf.file_name.as_str());
                 Tile {
                     id: i as i32,
@@ -830,7 +839,7 @@ impl App {
             .enumerate()
             .map(|(i, inst)| {
                 let sound = SoundRef { soundfont: sf.file_name.clone(), bank: inst.bank, program: inst.program };
-                let (image, has_image) = image_or_default(&inst.image);
+                let (image, has_image) = cover(&inst.image);
                 let active = self.is_current(&sound);
                 Tile {
                     id: i as i32,
@@ -847,7 +856,7 @@ impl App {
                 }
             })
             .collect();
-        let (image, has_image) = image_or_default(&sf.image);
+        let (image, has_image) = cover(&sf.image);
         let header = Tile {
             title: sf.title.clone().into(),
             subtitle: format!("{} {} · {}", sf.instruments.len(), tr("instruments", "Instrumente"), i18n::size(sf.size_bytes))
@@ -1175,7 +1184,7 @@ impl App {
                 if !self.course_matches(i, progress, done) {
                     return None;
                 }
-                let (image, has_image) = image_or_default(&c.image);
+                let (image, has_image) = cover(&c.image);
                 let started = progress > 0.0 || done > 0;
                 let lessons = format!("{} {}", c.lessons.len(), tr("lessons", "Lektionen"));
                 let tile = Tile {
@@ -1330,7 +1339,7 @@ impl App {
         }
 
         let (progress, done) = self.course_progress(ci);
-        let (image, has_image) = image_or_default(&course.image);
+        let (image, has_image) = cover(&course.image);
         let action = match next {
             Some(l) if self.lesson_progress(&course.lessons[l].key).0 == 1 => {
                 format!("{} {} {}", tr("Continue lesson", "Lektion"), l + 1, tr("", "fortsetzen"))
@@ -1832,6 +1841,7 @@ impl App {
 
     fn rescan(&mut self) {
         self.lib = Library::scan(&self.root);
+        COVERS.take();
         self.refresh_all();
         let msg = format!(
             "{} Soundfonts, {} {}",

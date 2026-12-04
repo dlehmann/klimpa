@@ -22,3 +22,15 @@ wayland-protocols = { version = "0.32.13", features = ["client", "unstable"] }
 
 [build-dependencies]
 slint-build = "1.19.1"
+
+# Unoptimized image decoding freezes the window for seconds in debug builds.
+[profile.dev.package.image]
+opt-level = 3
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+[profile.dev.package.zune-core]
+opt-level = 3
+[profile.dev.package.png]
+opt-level = 3
+[profile.dev.package.fdeflate]
+opt-level = 3
