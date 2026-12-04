@@ -32,12 +32,13 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--pad) 0; }
 .logo img { width: 200px; }
 .hero .bar { position: absolute; top: 0; right: 0; }
-.mark { display: block; margin: 0 0 clamp(16px, 4vh, 44px) -5px; width: clamp(170px, min(28vw, 64vh - 216px), 440px); }
+/* The negative margins cut off the empty border of the SVG, so that the icon itself lines up. */
+.mark { --w: clamp(170px, min(28vw, 64vh - 216px), 440px); width: var(--w); margin: calc(var(--w) * -0.0306) 0 clamp(16px, 4vh, 44px) calc(var(--w) * -0.011); }
 .bar nav { display: flex; gap: clamp(16px, 2.5vw, 34px); font-weight: 500; font-size: 1.05rem; }
 .bar nav a { text-decoration: none; padding: 10px 0; }
 .bar nav a:hover { text-decoration: underline; }
-.intro { flex: 1; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: end; gap: 24px; padding: clamp(16px, 3vh, 40px) var(--pad) 0; }
-.intro > div { align-self: center; max-width: 720px; }
+.intro { flex: 1; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: end; gap: 24px; padding: 43px var(--pad) 0; }
+.intro > div { align-self: start; max-width: 720px; }
 h1 { font-size: clamp(2.2rem, min(4.5vw, 7.6vh), 4rem); }
 .intro div p { margin-top: 1.25rem; max-width: 34em; color: #c6ccda; font-size: 1.2rem; }
 .intro .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.9rem; }
@@ -48,6 +49,16 @@ h1 { font-size: clamp(2.2rem, min(4.5vw, 7.6vh), 4rem); }
 .chord { display: flex; align-items: baseline; min-height: 1em; font-weight: 800; font-size: clamp(5rem, min(12vw, 20vh), 11rem); line-height: 0.95; white-space: nowrap; letter-spacing: -0.03em; }
 .chord b { font-weight: inherit; }
 .chord span { margin-left: 0.09em; font-size: 0.46em; letter-spacing: -0.01em; }
+/* On tall screens the text grows with the free space above the staff. */
+@media (min-width: 1000px) and (min-height: 1080px) {
+  .intro { --u: clamp(1px, min(0.104vw, 1px + (100vh - 1080px) * 0.0019), 1.55px); }
+  .intro > div { max-width: none; }
+  .mark { --w: calc(440 * var(--u)); margin-bottom: calc(44 * var(--u)); }
+  h1 { font-size: calc(64 * var(--u)); }
+  .intro div p { margin-top: calc(22 * var(--u)); max-width: 30em; font-size: max(1.2rem, calc(17.5 * var(--u))); }
+  .intro .actions { gap: calc(12 * var(--u)); margin-top: calc(32 * var(--u)); }
+  .intro .btn { padding: calc(12 * var(--u)) calc(24 * var(--u)); font-size: calc(17.6 * var(--u)); }
+}
 .staff { position: relative; }
 .staff svg { display: block; width: 100%; overflow: visible; }
 .staff .col { transition: transform 0.35s ease-out; }
@@ -119,8 +130,8 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 }
 @media (max-width: 640px) {
   body { font-size: 1.0625rem; }
-  .logo img, .mark { width: 160px; }
-  .mark { margin-left: -2px; }
+  .logo img { width: 160px; }
+  .mark { --w: 160px; }
   .bar .wide { display: none; }
   .intro { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .intro div p { font-size: 1.1rem; }
