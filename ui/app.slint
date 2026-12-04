@@ -622,7 +622,7 @@ component Sidebar inherits Rectangle {
         x: 10px;
         y: parent.height - self.height - 14px;
         icon: Icons.gear;
-        label: @tr("Setup");
+        label: @tr("Settings");
         active: root.p == Page.settings;
         clicked => { AppState.navigate(Page.settings); }
     }
@@ -3730,7 +3730,7 @@ component SettingsPage inherits Rectangle {
     title := Text {
         x: root.pad-x;
         y: root.pad-y;
-        text: @tr("Setup");
+        text: @tr("Settings");
         font-size: 26px;
         font-weight: 700;
         color: Theme.text;
@@ -4143,7 +4143,7 @@ export component AppWindow inherits Window {
         p == Page.play ? @tr("Play") :
         p == Page.courses ? @tr("Learn") :
         p == Page.course ? @tr("Learn") + "  ›  " + AppState.course.title :
-        p == Page.settings ? @tr("Setup") :
+        p == Page.settings ? @tr("Settings") :
         p == Page.jam ? @tr("Play") + "  ›  " + @tr("Jam Session") :
         p == Page.looper ? @tr("Loop Station") :
         p == Page.stats ? @tr("Statistics") :

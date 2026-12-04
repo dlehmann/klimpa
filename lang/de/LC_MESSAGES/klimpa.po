@@ -99,8 +99,8 @@ msgstr "Hall"
 msgid "SOUNDFONT"
 msgstr "SOUNDFONT"
 
-msgid "Setup"
-msgstr "Setup"
+msgid "Settings"
+msgstr "Optionen"
 
 msgid "Soundfonts"
 msgstr "Soundfonts"

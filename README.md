@@ -45,7 +45,7 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   course, split into *Courses* and song *Tutorials* (set per folder in `course.json`). A
   search field (title, description and lesson titles; tapping it opens the system's
   on-screen keyboard) and the filters *Started* and *Completed* narrow both lists down. Progress is saved per lesson (resume where you stopped, reset per lesson, per
-  course or for everything in *Setup*). Lessons can be marked as watched by hand, in the list and in the player. While
+  course or for everything in *Settings*). Lessons can be marked as watched by hand, in the list and in the player. While
   watching you can play along with the last selected sound; the played chord is shown.
   Speed control (keeps the pitch) and A–B loop. The controls sit below the video, never on
   top of it.
@@ -78,8 +78,8 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   metronome after a one-bar count-in (optionally Klimpa taps along). Every note is judged:
   hits, average deviation, whether you tend to rush or drag, and stars.
 - **Statistics**: practice time per day (playing and watching lessons), streak, totals,
-  played notes and completed lessons; can be reset in *Setup*.
-- **Setup**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
+  played notes and completed lessons; can be reset in *Settings*.
+- **Settings**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
   the device down.
 - The on-screen keyboard plays several notes at once and you can slide over the keys
   (multi-touch needs the winit backend, i.e. a desktop session).
@@ -226,7 +226,7 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 2. Edit `videos/<course>/course.json` in a text editor: move entries into the right
    order, turn an entry into `{ "file": "…", "title": "…" }` to give it a nicer title,
    add a `description` and set `type` to `"tutorial"` for song tutorials. Paths are relative to the course folder and use `/`.
-3. In Klimpa tap *Rescan* in *Setup* (or restart the app) to load the changes.
+3. In Klimpa tap *Rescan* in *Settings* (or restart the app) to load the changes.
 
 The file must be valid JSON in UTF-8. If it cannot be read, Klimpa ignores it, prints
 `ignoring broken …/course.json` on the console and falls back to the natural order.
@@ -256,7 +256,7 @@ the order jpg, jpeg, png, webp is used.
   videos (needs `ffmpeg`), `tools/fetch_instrument_images.py soundfonts/` writes SoundFont
   covers and instrument pictures from Wikimedia Commons. Both keep existing pictures, so
   your own pictures are never overwritten (see `tools/README.md`).
-- Tap *Rescan* in *Setup* after adding pictures.
+- Tap *Rescan* in *Settings* after adding pictures.
 
 ### Jam session and loop station sounds
 
@@ -365,7 +365,7 @@ Then in the GNOME settings:
 - *System → Users → Automatic Login*: on, so the tablet starts straight into Klimpa.
 - *Accessibility → Typing → Screen Keyboard*: on, for the few text fields of the desktop.
 
-Klimpa can be closed or the tablet shut down from *Setup* in the app.
+Klimpa can be closed or the tablet shut down from *Settings* in the app.
 
 ### Updating
 
@@ -375,7 +375,7 @@ git pull
 cargo build --release
 ```
 
-Restart Klimpa afterwards (close it in *Setup* and tap the icon in the dock).
+Restart Klimpa afterwards (close it in *Settings* and tap the icon in the dock).
 
 ## Configuration
 
@@ -394,7 +394,7 @@ FluidSynth and video sound share the ALSA device. Without PulseAudio/PipeWire us
 `dmix` device (or `default` if it already mixes) so both can play at the same time.
 
 Note names (C D E F G A B or German C D E F G A H) and the UI language (German/English) can be
-switched in *Setup*.
+switched in *Settings*.
 
 ## Translations
 
