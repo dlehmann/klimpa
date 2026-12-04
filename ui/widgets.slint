@@ -236,8 +236,6 @@ export struct ScoreBar {
 export struct ScoreChord {
     root: string,
     suffix: string,
-    // A cat instead of a chord.
-    cat: bool,
     notes: [StaffNote],
     ledger: [int],
     stems: [ScoreStem],
@@ -884,17 +882,10 @@ component ChordSymbol inherits Rectangle {
     in property <float> suffix-scale: 0.46;
     in property <color> ink: Theme.text;
     in property <length> baseline;
-    width: root.chord.cat ? 1.9 * root.size : row.preferred-width;
+    width: row.preferred-width;
     height: row.preferred-height;
     y: root.baseline + abs(base.font-metrics.descent) - self.height;
-    if root.chord.cat: Image {
-        y: parent.height - abs(base.font-metrics.descent) - self.height;
-        width: 100%;
-        height: self.width * 97 / 148;
-        source: Icons.cat;
-    }
     row := HorizontalLayout {
-        visible: !root.chord.cat;
         base := Text { text: root.chord.root; font-size: root.size; font-weight: 800; color: root.ink; }
         VerticalLayout {
             alignment: end;
@@ -948,6 +939,9 @@ export component ScoreView inherits Rectangle {
     // Seconds since the current notes were struck.
     in property <float> time;
     in property <string> placeholder;
+    // A cat looks over the staff for a moment.
+    in property <bool> cat;
+    property <float> cat-time: 0;
     // Quarter notes since the start of the metronome (updated now and then), quarter notes per
     // second (0 = no tempo) and per bar.
     in property <float> beat;
@@ -970,6 +964,14 @@ export component ScoreView inherits Rectangle {
     property <length> top: Math.round((self.height - 15.2 * root.gap) / 1px) * 1px;
     property <length> baseline: root.top - 2.6 * root.gap;
     clip: true;
+    states [
+        peeking when root.cat : {
+            cat-time: 1;
+            in {
+                animate cat-time { duration: 2.5s; }
+            }
+        }
+    ]
 
     for s in [18, 20, 22, 24, 26, 30, 32, 34, 36, 38]: Rectangle {
         x: 0;
@@ -1068,8 +1070,11 @@ export component ScoreView inherits Rectangle {
 
     // Long symbols such as "F♯m(maj7)/A" get smaller; this one has the full size and is only measured.
     full := ChordSymbol { visible: false; chord: root.now; size: 9.6 * root.gap; }
-    // Holds on to the top line of the staff.
-    if root.now.cat: Image {
+    // Holds on to the top line of the staff; makes room for the next chord.
+    // Always there, because the animation needs a value to start from.
+    Image {
+        visible: root.cat && root.now.root == "";
+        opacity: clamp(root.cat-time * 12, 0, 1) * clamp((1 - root.cat-time) * 6, 0, 1);
         width: 11 * root.gap;
         height: self.width * 97 / 148;
         x: (root.now-x + root.width - self.width) / 2;
@@ -1077,7 +1082,6 @@ export component ScoreView inherits Rectangle {
         source: Icons.cat;
     }
     ChordSymbol {
-        visible: !root.now.cat;
         x: root.now-x;
         chord: root.now;
         size: full.size * min(1, (root.width - root.now-x - 1.5 * root.gap) / max(1px, full.width));

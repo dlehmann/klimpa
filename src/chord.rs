@@ -99,9 +99,6 @@ pub fn detect_cat(notes: &[u8]) -> Option<u8> {
     notes.chunk_by(|a, b| b - a <= 2).find(|run| run.len() >= CAT_KEYS).map(|run| run[run.len() / 2])
 }
 
-/// Stands for a cat instead of a chord symbol; the staff shows a picture.
-pub const CAT: &str = "🐱";
-
 /// Splits a chord symbol into its root and the rest: "F♯m7/A" -> ("F♯", "m7/A").
 pub fn split_symbol(symbol: &str) -> (&str, &str) {
     let accidental = |c: char| c == '♯' || c == '♭';
