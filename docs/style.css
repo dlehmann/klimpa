@@ -32,15 +32,15 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--pad) 0; }
 .logo img { width: 200px; }
 .hero .bar { position: absolute; top: 0; right: 0; }
-.mark { display: block; margin-bottom: clamp(16px, 4vh, 48px); width: clamp(170px, min(28vw, 64vh - 216px), 440px); }
+.mark { display: block; margin: 0 0 clamp(16px, 4vh, 44px) -5px; width: clamp(170px, min(28vw, 64vh - 216px), 440px); }
 .bar nav { display: flex; gap: clamp(16px, 2.5vw, 34px); font-weight: 500; font-size: 1.05rem; }
 .bar nav a { text-decoration: none; padding: 10px 0; }
 .bar nav a:hover { text-decoration: underline; }
 .intro { flex: 1; display: grid; grid-template-columns: minmax(0, 1.9fr) minmax(0, 1fr); align-items: end; gap: 24px; padding: clamp(16px, 3vh, 40px) var(--pad) 0; }
 .intro > div { align-self: center; max-width: 720px; }
-h1 { font-size: clamp(2.5rem, min(5.6vw, 9.5vh), 5rem); }
-.intro div p { margin-top: 1rem; max-width: 34em; color: #c6ccda; font-size: 1.2rem; }
-.intro .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.5rem; }
+h1 { font-size: clamp(2.2rem, min(4.5vw, 7.6vh), 4rem); }
+.intro div p { margin-top: 1.25rem; max-width: 34em; color: #c6ccda; font-size: 1.2rem; }
+.intro .actions { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 1.9rem; }
 .btn { padding: 12px 24px; border-radius: 99px; background: #8aa0e02b; color: #eef1f8; font-size: 1.1rem; font-weight: 500; text-decoration: none; }
 .btn:hover { background: #8aa0e045; }
 .btn.primary { background: var(--orange); color: var(--ink); }
@@ -120,6 +120,7 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 @media (max-width: 640px) {
   body { font-size: 1.0625rem; }
   .logo img, .mark { width: 160px; }
+  .mark { margin-left: -2px; }
   .bar .wide { display: none; }
   .intro { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .intro div p { font-size: 1.1rem; }
