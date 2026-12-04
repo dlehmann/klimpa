@@ -27,13 +27,6 @@ function nameOf(notes) {
   return [NAMES[best.root], best.suffix + (best.root === bass ? "" : "/" + NAMES[bass])];
 }
 
-/** Five neighbouring keys at once: that must be a cat. */
-function isCat(notes) {
-  let run = 1;
-  const sorted = [...notes].sort((a, b) => a - b);
-  return sorted.some((n, i) => (run = i && n - sorted[i - 1] <= 2 ? run + 1 : 1) >= 5);
-}
-
 // ---------------------------------------------------------------- sound
 
 let audio, output, wave;
@@ -94,7 +87,7 @@ const SPELLING = [[0], [0, "♯"], [1], [2, "♭"], [2], [3], [3, "♯"], [4], [
 const TOP = 43; // highest and lowest step shown; middle C is 28
 const BOTTOM = 17;
 let columns = [[57, 64, 69, 72], [53, 65, 69, 72], [48, 64, 67, 72], [55, 62, 65, 71]].map((notes) => ({ notes }));
-let svg, gap, cat;
+let svg, gap;
 
 const stepOf = (note) => (Math.floor(note / 12) - 1) * 7 + SPELLING[note % 12][0];
 const y = (step) => ((TOP - step) * gap) / 2;
@@ -120,8 +113,6 @@ function drawStaff() {
   add(svg, "image", { href: "img/clef-bass.svg", x: left, y: y(26), width: 2.79 * gap, height: 3.22 * gap });
   columns.forEach((c) => (c.element = null));
   drawColumns();
-  const size = 11 * gap;
-  cat = add(svg, "image", { class: "cat", href: "img/cat.svg", width: size, height: (size * 97) / 148, x: chordText.offsetLeft, y: y(38) - (size * 82) / 148 });
 }
 
 function drawNotes(group, notes, color) {
@@ -227,16 +218,7 @@ function press(note) {
   const notes = struck.map(([n]) => n);
   columns.at(-1).notes = notes;
   drawColumns();
-  const paw = isCat(held.keys()) || isCat(struck.filter(([, t]) => now - t < 350).map(([n]) => n));
-  if (paw) {
-    chordText.replaceChildren();
-    cat.classList.add("on");
-    clearTimeout(cat.timer);
-    cat.timer = setTimeout(() => cat.classList.remove("on"), 2500);
-  } else {
-    cat.classList.remove("on");
-    showChord(notes);
-  }
+  showChord(notes);
 }
 
 function release(note) {

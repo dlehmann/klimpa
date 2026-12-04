@@ -50,8 +50,6 @@ h1 { font-size: clamp(2.5rem, min(5.6vw, 9.5vh), 5rem); }
 .staff svg { display: block; width: 100%; overflow: visible; }
 .staff .col { transition: transform 0.35s ease-out; }
 .staff text { font-family: inherit; font-weight: 800; }
-.staff .cat { opacity: 0; transition: opacity 0.25s; }
-.staff .cat.on { opacity: 1; }
 .keys-hint { padding: 0 var(--pad) 10px; color: var(--dim); font-size: 1rem; }
 .keys { position: relative; height: clamp(130px, 23vh, 220px); border-top: 6px solid var(--felt); background: #000; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
 .keys i { position: absolute; top: 0; height: 100%; border-radius: 0 0 5px 5px; background: linear-gradient(#e2e2e0, #fafaf8 70%, #fafaf8 96%, #c9c9c6 97%); }
@@ -128,5 +126,5 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .staff .col, .staff .cat { transition: none; }
+  .staff .col { transition: none; }
 }
