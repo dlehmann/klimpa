@@ -138,7 +138,7 @@ function drawColumns() {
   const now = wide ? chordText.offsetLeft + 1.2 * gap : staff.clientWidth * 0.72;
   const distance = (wide ? 10 : 8) * gap;
   const clefs = svg.querySelector("image").x.baseVal.value + 5 * gap;
-  columns = columns.slice(-16);
+  columns.splice(0, columns.length - 16).forEach((column) => column.element?.remove());
   columns.forEach((column, i) => {
     const age = columns.length - 1 - i;
     const x = now - age * distance;
@@ -172,7 +172,8 @@ const LABELS = { 0: "A", 2: "S", 4: "D", 5: "F", 7: "G", 9: "H", 11: "J", 12: "K
 const isBlack = (note) => [1, 3, 6, 8, 10].includes(note % 12);
 const held = new Map(); // note -> number of fingers on it
 const elements = new Map();
-let struck = []; // [note, time] of the current column
+const TOGETHER = 90; // ms, as in src/score.rs
+let started = -TOGETHER; // when the current column was struck
 let untouched = true;
 
 function drawKeys() {
@@ -208,17 +209,17 @@ function press(note) {
   startSound(note);
   elements.get(note)?.classList.add("on");
   const now = performance.now();
-  // Keys played one after the other with the mouse still make a chord.
-  const current = struck.length && now - struck.at(-1)[1] < 900 && struck.length < 6;
-  if (!current || struck.some(([n]) => n === note)) {
-    struck = [...held.keys()].filter((n) => n !== note).map((n) => [n, now]);
-    columns.push({});
+  // Only keys struck together share a column, so that a melody is written note by note.
+  if (now - started > TOGETHER || columns.at(-1).notes.includes(note)) {
+    started = now;
+    columns.push({ notes: [] });
   }
-  struck.push([note, now]);
-  const notes = struck.map(([n]) => n);
-  columns.at(-1).notes = notes;
+  const notes = columns.at(-1).notes;
+  notes.push(note);
   drawColumns();
-  showChord(notes);
+  // Keys that are still held belong to the chord, if there is a name for it.
+  const harmony = [...new Set([...notes, ...held.keys()])];
+  showChord(nameOf(harmony)[0] ? harmony : notes);
 }
 
 function release(note) {

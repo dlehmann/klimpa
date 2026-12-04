@@ -61,7 +61,7 @@ h1 { font-size: clamp(2.2rem, min(4.5vw, 7.6vh), 4rem); }
 }
 .staff { position: relative; }
 .staff svg { display: block; width: 100%; overflow: visible; }
-.staff .col { transition: transform 0.35s ease-out; }
+.staff .col { transition: transform 0.2s ease-out; }
 .staff text { font-family: inherit; font-weight: 800; }
 .keys-hint { padding: 0 var(--pad) 10px; color: var(--dim); font-size: 1rem; }
 .keys { position: relative; height: clamp(130px, 23vh, 220px); border-top: 6px solid var(--felt); background: #000; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
