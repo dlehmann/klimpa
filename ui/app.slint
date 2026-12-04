@@ -925,14 +925,21 @@ component HomePage inherits Rectangle {
     greeting := Text {
         x: Theme.page-x;
         y: Theme.page-y;
-        width: root.width - 2 * Theme.page-x;
-        height: root.compact ? 60px : 91px;
+        width: logo.x - self.x - 32px;
+        height: logo.height;
         text: AppState.home-greeting;
         color: Theme.text;
-        font-size: root.compact ? 50px : 76px;
+        font-size: root.compact ? 46px : 70px;
         font-weight: 800;
         vertical-alignment: center;
         overflow: elide;
+    }
+    logo := Image {
+        x: root.width - Theme.page-x - self.width;
+        y: Theme.page-y;
+        width: self.height * 2.55;
+        height: root.compact ? 84px : 124px;
+        source: @image-url("../assets/klimpa-logo-dark.svg");
     }
     HomeLesson {
         x: Theme.page-x;
