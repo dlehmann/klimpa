@@ -32,7 +32,7 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--pad) 0; }
 .logo img { width: 200px; }
 .hero .bar { position: absolute; top: 0; right: 0; }
-.mark { display: block; margin-bottom: clamp(10px, 2vh, 24px); width: clamp(170px, min(28vw, 64vh - 216px), 440px); }
+.mark { display: block; margin-bottom: clamp(16px, 4vh, 48px); width: clamp(170px, min(28vw, 64vh - 216px), 440px); }
 .bar nav { display: flex; gap: clamp(16px, 2.5vw, 34px); font-weight: 500; font-size: 1.05rem; }
 .bar nav a { text-decoration: none; padding: 10px 0; }
 .bar nav a:hover { text-decoration: underline; }
