@@ -89,6 +89,18 @@ export struct StatLine {
     value: string,
 }
 
+export struct AchievementCard {
+    name: string,
+    info: string,
+    // Progress or the day it was unlocked.
+    status: string,
+    // 0 = habit, 1 = keys, 2 = learning
+    group: int,
+    unlocked: bool,
+    progress: float,
+    show-progress: bool,
+}
+
 export struct JamChord {
     name: string,
     beats: int,

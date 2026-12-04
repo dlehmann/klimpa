@@ -1,5 +1,6 @@
 //! Application controller: connects the UI with library, state, synth, MIDI and video.
 
+mod achievements;
 mod home_page;
 mod jam_page;
 mod keyboard;
@@ -102,6 +103,8 @@ struct App {
     history: Vec<Page>,
     dirty: bool,
     message_until: Option<Instant>,
+    /// End of the achievement notification.
+    achievement_until: Option<Instant>,
     keys_model: Rc<VecModel<PianoKey>>,
     /// MIDI note -> row in `keys_model`.
     key_rows: Vec<Option<usize>>,
@@ -183,6 +186,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         history: Vec::new(),
         dirty: false,
         message_until: None,
+        achievement_until: None,
         keys_model,
         key_rows,
         score: Score::default(),
@@ -352,11 +356,19 @@ fn start_snapshot_tour(dir: PathBuf) {
                 29 => {
                     app.save_close_public();
                     app.navigate(Page::Stats, true);
-                    app.with_state(|s| s.set_stats_view(1));
-                    app.chart_demo();
-                    "30-stats-year"
+                    app.with_state(|s| s.set_stats_tab(1));
+                    app.achievement_notice(&[tr("Warmed up", "Warmgespielt")]);
+                    "30-achievements"
                 }
-                30 => { app.play_lesson(0, 0); "31-player" }
+                30 => {
+                    app.with_state(|s| {
+                        s.set_stats_tab(0);
+                        s.set_stats_view(1);
+                    });
+                    app.chart_demo();
+                    "31-stats-year"
+                }
+                31 => { app.play_lesson(0, 0); "32-player" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -367,13 +379,13 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 31] = [
+const SNAP_NAMES: [&str; 32] = [
     "01-home", "02-soundfonts", "03-instruments", "04-play", "05-recordings",
     "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-loop-tracks",
     "13-loops", "14-stats", "15-trainer-levels", "16-trainer-intro", "17-trainer-hint",
     "18-trainer-success", "19-trainer-result", "20-scales", "21-scales-run", "22-scales-result",
     "23-rhythm", "24-rhythm-exercise", "25-rhythm-result", "26-learn-filter", "27-jam-scale",
-    "28-recordings", "29-save-dialog", "30-stats-year", "31-player",
+    "28-recordings", "29-save-dialog", "30-achievements", "31-stats-year", "32-player",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -548,6 +560,7 @@ impl App {
                 midi.poll();
             }
             self.refresh_status();
+            self.tick_achievements();
             if self.dirty {
                 self.dirty = false;
                 self.store.save();

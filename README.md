@@ -81,6 +81,9 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   week before, current and longest streak, totals and played notes; can be reset in *Settings*.
   Drag or flick the daily bars to go back in time, or switch to a calendar year. Tap a day for
   its details.
+- **Achievements** (in *Statistics*): 15 goals for practising regularly, playing and
+  learning, with their progress. Earlier practice counts, too, and unlocked achievements stay
+  when statistics or learning progress are reset.
 - **Settings**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
   the device down.
 - The on-screen keyboard plays several notes at once and you can slide over the keys

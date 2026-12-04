@@ -573,6 +573,9 @@ msgstr "{0} Kurse und {1} Tutorials"
 msgid "Version"
 msgstr "Version"
 
+msgid "Achievements"
+msgstr "Erfolge"
+
 msgid "Days"
 msgstr "Tage"
 

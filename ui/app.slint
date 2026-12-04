@@ -3,12 +3,12 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import {
-    Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark, Btn, ProgressBar, Cover, Badge, StarButton,
+    Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, AchievementCard, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark, Btn, ProgressBar, Cover, Badge, StarButton,
     TileCard, TileGrid, ChipStrip, TouchSlider, PianoKeyboard, ScoreView, SectionLabel, IconToggle,
     TouchField, TextFocus, ToggleSwitch, SegmentedControl, TabButton,
 } from "widgets.slint";
 
-export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
+export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, AchievementCard, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
 
 export enum Page { home, soundfonts, instruments, play, courses, course, player, settings, jam, looper, stats, loops, trainer, scales, rhythm, recordings }
 
@@ -169,6 +169,14 @@ export global AppState {
     callback stats-pick-day(int);
     in property <string> stats-play-total;
     in property <string> stats-video-total;
+    // 0 = practice, 1 = achievements
+    in-out property <int> stats-tab;
+    in property <[AchievementCard]> achievements;
+    in property <string> achievements-summary;
+    // Notification about unlocked achievements.
+    in property <bool> achievement-open;
+    in property <string> achievement-title;
+    in property <string> achievement-text;
     in property <int> jam-bpm;
     in property <bool> jam-running;
     in property <[JamChord]> jam-chords;
@@ -4213,12 +4221,76 @@ component PracticeStats inherits VerticalLayout {
     }
 }
 
+component AchievementTile inherits Rectangle {
+    in property <AchievementCard> card;
+    property <color> tone: root.card.group == 0 ? Theme.accent : root.card.group == 1 ? Theme.accent2 : Theme.ok;
+    border-radius: Theme.radius;
+    background: root.card.unlocked ? Theme.panel2 : Theme.panel;
+    border-width: root.card.unlocked ? 2px : 0;
+    border-color: root.tone;
+    VerticalLayout {
+        padding: 14px;
+        spacing: 5px;
+        HorizontalLayout {
+            height: 36px;
+            spacing: 8px;
+            Rectangle {
+                width: 36px;
+                border-radius: 18px;
+                background: root.card.unlocked ? root.tone : Theme.fill;
+                Image {
+                    source: root.card.group == 0 ? Icons.metronome : root.card.group == 1 ? Icons.piano : Icons.learn;
+                    colorize: root.card.unlocked ? Theme.bg : Theme.dim;
+                    width: 20px;
+                    height: 20px;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.card.status;
+                color: root.card.unlocked ? root.tone : Theme.dim;
+                font-size: 12px;
+                font-weight: 700;
+                horizontal-alignment: right;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+        Text { text: root.card.name; color: root.card.unlocked ? Theme.text : Theme.dim; font-size: 15px; font-weight: 700; wrap: word-wrap; }
+        Text { text: root.card.info; color: Theme.dim; font-size: 12.5px; wrap: word-wrap; vertical-stretch: 1; overflow: elide; }
+        if root.card.show-progress: ProgressBar { value: root.card.progress; fill: root.tone; }
+    }
+}
+
+component AchievementList inherits Rectangle {
+    property <int> columns: 5;
+    property <length> gap: 12px;
+    property <int> rows: Math.ceil(AppState.achievements.length / root.columns);
+    for card[i] in AppState.achievements: AchievementTile {
+        card: card;
+        width: (root.width - (root.columns - 1) * root.gap) / root.columns;
+        height: (root.height - (root.rows - 1) * root.gap) / root.rows;
+        x: mod(i, root.columns) * (self.width + root.gap);
+        y: floor(i / root.columns) * (self.height + root.gap);
+    }
+}
+
 component StatsPage inherits VerticalLayout {
     padding: 20px;
     padding-left: 32px;
     padding-right: 32px;
     spacing: 14px;
-    PracticeStats { vertical-stretch: 1; }
+    HorizontalLayout {
+        height: 48px;
+        SegmentedControl {
+            items: [@tr("Practice"), @tr("Achievements") + "  " + AppState.achievements-summary];
+            current: AppState.stats-tab;
+            selected(i) => { AppState.stats-tab = i; AppState.stats-scrolled(-1); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+    }
+    if AppState.stats-tab == 0: PracticeStats { vertical-stretch: 1; }
+    if AppState.stats-tab == 1: AchievementList { vertical-stretch: 1; }
 }
 
 // ---------------------------------------------------------------- Recordings
@@ -4449,7 +4521,7 @@ export component AppWindow inherits Window {
                 // The play view has a playable keyboard: sliding over it must not navigate.
                 enabled: root.p != Page.play && root.p != Page.jam && root.p != Page.looper && root.p != Page.trainer && root.p != Page.scales && root.p != Page.rhythm
                     // The practice chart is dragged sideways.
-                    && root.p != Page.stats;
+                    && !(root.p == Page.stats && AppState.stats-tab == 0);
                 swiped => {
                     if self.current-position.x - self.pressed-position.x > 120px {
                         AppState.go-back();
@@ -4490,6 +4562,34 @@ export component AppWindow inherits Window {
             border-radius: Theme.radius;
             background: Theme.panel2;
             lt := Text { text: AppState.loading-text; color: Theme.text; font-size: 18px; }
+        }
+    }
+
+    // Achievement notification; touches go through to the page below.
+    Rectangle {
+        y: 0;
+        height: 320px;
+        Confetti { active: AppState.achievement-open; }
+        if AppState.achievement-open: Rectangle {
+            y: 20px;
+            width: min(an.preferred-width, parent.width - 40px);
+            height: 76px;
+            border-radius: Theme.radius;
+            background: Theme.panel2;
+            border-width: 2px;
+            border-color: Theme.accent;
+            an := HorizontalLayout {
+                padding-left: 20px;
+                padding-right: 24px;
+                spacing: 16px;
+                Image { source: Icons.star-filled; colorize: Theme.accent; width: 32px; }
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 2px;
+                    Text { text: AppState.achievement-title; color: Theme.dim; font-size: 13px; }
+                    Text { text: AppState.achievement-text; color: Theme.text; font-size: 19px; font-weight: 800; overflow: elide; }
+                }
+            }
         }
     }
 

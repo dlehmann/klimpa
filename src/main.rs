@@ -1,3 +1,4 @@
+mod achievements;
 mod app;
 mod chord;
 mod greeting;

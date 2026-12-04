@@ -96,6 +96,8 @@ pub struct State {
     pub trainer: TrainerSettings,
     pub scales: ScaleSettings,
     pub rhythm: RhythmSettings,
+    /// Unlocked achievements and the day ("2026-12-04") they were reached.
+    pub achievements: BTreeMap<String, String>,
 }
 
 /// Scale trainer progress and options.
@@ -169,6 +171,7 @@ impl Default for State {
             trainer: TrainerSettings::default(),
             scales: ScaleSettings::default(),
             rhythm: RhythmSettings::default(),
+            achievements: BTreeMap::new(),
         }
     }
 }

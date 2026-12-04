@@ -109,6 +109,7 @@ impl App {
 
     pub(super) fn refresh_stats(&mut self) {
         self.flush_stats();
+        self.refresh_achievements();
         self.refresh_chart();
         self.refresh_streak();
         let german = crate::i18n::is_german();

@@ -97,6 +97,11 @@ pub fn longest_streak(practice: &Practice) -> u32 {
     best
 }
 
+/// Most days without practice between two days with practice.
+pub fn longest_break(practice: &Practice) -> u32 {
+    active_days(practice).windows(2).map(|w| ((w[1] - w[0]).num_days() - 1) as u32).max().unwrap_or(0)
+}
+
 /// Measures practice time between flushes into the stored statistics.
 pub struct Tracker {
     last_notes: u64,
@@ -248,6 +253,10 @@ mod tests {
         assert_eq!(sum(&p, date("2026-12-02"), 3).secs, 450);
         assert_eq!(total(&p).secs, 1050);
         assert_eq!(longest_streak(&p), 2);
+        assert_eq!(longest_break(&p), 1);
+        p.insert("2026-12-17".into(), PracticeDay { secs: 60, ..Default::default() });
+        // The 30 s on December 2nd do not end the break.
+        assert_eq!(longest_break(&p), 15);
     }
 
     #[test]
