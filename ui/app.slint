@@ -468,25 +468,22 @@ component StatusBar inherits Rectangle {
     in property <string> crumb;
     height: 44px;
     background: Theme.bg;
+    // Centered above the sidebar.
+    Text {
+        x: 0;
+        width: 96px;
+        height: 100%;
+        text: "Klimpa";
+        font-weight: 800;
+        color: Theme.text;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
     HorizontalLayout {
-        padding-left: 24px;
+        // The crumb lines up with the page content.
+        padding-left: 96px + Theme.page-x;
         padding-right: 24px;
         spacing: 22px;
-        logo := HorizontalLayout {
-            spacing: 9px;
-            Image {
-                source: @image-url("../assets/klimpa-icon-small.svg");
-                width: 26px;
-                height: 26px;
-                y: (parent.height - self.height) / 2;
-            }
-            Text {
-                text: "Klimpa";
-                font-weight: 800;
-                color: Theme.text;
-                vertical-alignment: center;
-            }
-        }
         Text { text: root.crumb; color: Theme.text; vertical-alignment: center; font-size: 14px; }
         Rectangle { horizontal-stretch: 1; }
         if AppState.has-sound: Text {
@@ -564,10 +561,10 @@ component StatusBar inherits Rectangle {
             Text { text: AppState.clock; color: Theme.dim; font-size: 14px; vertical-alignment: center; horizontal-stretch: 0; }
         }
     }
-    // The logo leads to the home page; its touch area reaches into the corner.
+    // The name leads to the home page.
     TouchArea {
         x: 0;
-        width: logo.x + logo.width + 11px;
+        width: 96px;
         accessible-role: button;
         accessible-label: @tr("Home");
         clicked => { AppState.navigate(Page.home); }
@@ -913,23 +910,22 @@ component StreakCard inherits StatCard {
 
 component HomePage inherits Rectangle {
     property <bool> compact: self.width < 1400px || self.height < 800px;
-    property <length> pad-x: root.compact ? 32px : 64px;
-    property <length> pad-y: root.compact ? 24px : 52px;
+    property <length> pad-y: root.compact ? 24px : 32px;
     property <length> top: greeting.y + greeting.height + root.pad-y * 0.8;
     property <length> row-height: self.height - root.top - root.pad-y;
     property <length> week: root.compact ? 294px : 400px;
     property <length> streak-height: 118px;
     // The lesson is twice as wide as the exercises.
-    property <length> unit: (self.width - 2 * root.pad-x - root.week - 2 * HomeSize.gap) / 3;
+    property <length> unit: (self.width - 2 * Theme.page-x - root.week - 2 * HomeSize.gap) / 3;
     property <length> exercise-height: (root.row-height - HomeSize.gap) / 2;
 
     init => { HomeSize.compact = root.compact; }
     changed compact => { HomeSize.compact = root.compact; }
 
     greeting := Text {
-        x: root.pad-x;
-        y: root.pad-y;
-        width: root.width - 2 * root.pad-x;
+        x: Theme.page-x;
+        y: Theme.page-y;
+        width: root.width - 2 * Theme.page-x;
         height: root.compact ? 60px : 91px;
         text: AppState.home-greeting;
         color: Theme.text;
@@ -939,13 +935,13 @@ component HomePage inherits Rectangle {
         overflow: elide;
     }
     HomeLesson {
-        x: root.pad-x;
+        x: Theme.page-x;
         y: root.top;
         width: 2 * root.unit;
         height: root.row-height;
     }
     HomeExercise {
-        x: root.pad-x + 2 * root.unit + HomeSize.gap;
+        x: Theme.page-x + 2 * root.unit + HomeSize.gap;
         y: root.top;
         width: root.unit;
         height: root.exercise-height;
@@ -956,7 +952,7 @@ component HomePage inherits Rectangle {
         clicked => { AppState.home-open-chords(); }
     }
     HomeExercise {
-        x: root.pad-x + 2 * root.unit + HomeSize.gap;
+        x: Theme.page-x + 2 * root.unit + HomeSize.gap;
         y: root.top + root.exercise-height + HomeSize.gap;
         width: root.unit;
         height: root.exercise-height;
@@ -967,14 +963,14 @@ component HomePage inherits Rectangle {
         clicked => { AppState.home-open-scale(); }
     }
     HomeWeek {
-        x: root.width - root.pad-x - root.week;
+        x: root.width - Theme.page-x - root.week;
         y: root.top;
         width: root.week;
         height: root.row-height - HomeSize.gap - root.streak-height;
     }
     StreakCard {
         border-radius: HomeSize.radius;
-        x: root.width - root.pad-x - root.week;
+        x: root.width - Theme.page-x - root.week;
         y: root.top + root.row-height - root.streak-height;
         width: root.week;
         height: root.streak-height;
@@ -986,8 +982,9 @@ component HomePage inherits Rectangle {
 
 component SoundfontsPage inherits VerticalLayout {
     padding: 26px;
-    padding-left: 32px;
-    padding-right: 32px;
+    padding-top: Theme.page-y;
+    padding-left: Theme.page-x;
+    padding-right: Theme.page-x;
     spacing: 12px;
     SectionLabel { text: "★ " + @tr("FAVORITES"); }
     if AppState.favorites.length == 0: Text {
@@ -1026,7 +1023,7 @@ component InstrumentsPage inherits VerticalLayout {
         Rectangle { background: @linear-gradient(90deg, #000c 0%, #0000 80%); }
         HorizontalLayout {
             padding: 28px;
-            padding-left: 32px;
+            padding-left: Theme.page-x;
             spacing: 20px;
             VerticalLayout {
                 alignment: center;
@@ -1051,8 +1048,8 @@ component InstrumentsPage inherits VerticalLayout {
     }
     VerticalLayout {
       padding: 20px;
-      padding-left: 32px;
-      padding-right: 32px;
+      padding-left: Theme.page-x;
+      padding-right: Theme.page-x;
       vertical-stretch: 1;
       TileGrid {
         vertical-stretch: 1;
@@ -1279,6 +1276,7 @@ component SoundPanel inherits Rectangle {
     TouchArea { }
     VerticalLayout {
         padding: root.pad;
+        padding-left: Theme.page-x;
         spacing: 12px;
         if AppState.favorites.length == 0: Text {
             vertical-stretch: 1;
@@ -1371,6 +1369,7 @@ component PlayPage inherits VerticalLayout {
         score := ScoreView {
             width: 100%;
             height: 100%;
+            inset: Theme.page-x;
             past: AppState.score-past;
             now: AppState.score-now;
             empty: AppState.score-empty;
@@ -1538,7 +1537,7 @@ component CoursesPage inherits VerticalLayout {
         }
         VerticalLayout {
             padding: 34px;
-            padding-left: 40px;
+            padding-left: Theme.page-x;
             alignment: end;
             spacing: 4px;
             Text { text: @tr("CONTINUE LEARNING"); color: Theme.accent; font-weight: 700; font-size: 13px; letter-spacing: 2px; }
@@ -1565,8 +1564,8 @@ component CoursesPage inherits VerticalLayout {
     }
     VerticalLayout {
         padding: 22px;
-        padding-left: 40px;
-        padding-right: 40px;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 12px;
         vertical-stretch: 1;
         HorizontalLayout {
@@ -1755,8 +1754,9 @@ component LessonItem inherits Rectangle {
 
 component CoursePage inherits HorizontalLayout {
     padding: 26px;
-    padding-left: 32px;
-    padding-right: 32px;
+    padding-top: Theme.page-y;
+    padding-left: Theme.page-x;
+    padding-right: Theme.page-x;
     spacing: 28px;
     VerticalLayout {
         width: 300px;
@@ -2292,8 +2292,9 @@ component LoopPage inherits Rectangle {
     property <bool> drums-open;
     VerticalLayout {
         padding: 16px;
-        padding-left: 24px;
-        padding-right: 24px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         padding-bottom: 12px;
         spacing: 10px;
         // The loop as a whole: name, new, load, save, export
@@ -2479,8 +2480,9 @@ component LoopPage inherits Rectangle {
 // Saved loops as tiles.
 component LoopsPage inherits VerticalLayout {
     padding: 20px;
-    padding-left: 28px;
-    padding-right: 28px;
+    padding-top: Theme.page-y;
+    padding-left: Theme.page-x;
+    padding-right: Theme.page-x;
     spacing: 16px;
     HorizontalLayout {
         spacing: 10px;
@@ -2656,8 +2658,9 @@ component BandPart inherits HorizontalLayout {
 component JamPage inherits Rectangle {
     VerticalLayout {
         padding: 16px;
-        padding-left: 24px;
-        padding-right: 24px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         padding-bottom: 12px;
         spacing: 10px;
         // Transport
@@ -3055,13 +3058,14 @@ component TrainerPage inherits Rectangle {
     // Levels
     if AppState.trainer-view == 0: VerticalLayout {
         padding: 20px;
-        padding-left: 28px;
-        padding-right: 28px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 14px;
         HorizontalLayout {
             spacing: 12px;
             height: 40px;
-            Text { text: @tr("Chord trainer"); font-size: 26px; font-weight: 700; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; }
+            Text { text: @tr("Chord trainer"); font-size: 26px; font-weight: 700; color: Theme.text; vertical-alignment: top; horizontal-stretch: 1; }
             Pill { text: AppState.trainer-stars-total; ink: #ffd27a; }
         }
         grid := Rectangle {
@@ -3091,8 +3095,9 @@ component TrainerPage inherits Rectangle {
     // Background knowledge before a level
     if AppState.trainer-view == 1: VerticalLayout {
         padding: 18px;
-        padding-left: 26px;
-        padding-right: 26px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 12px;
         HorizontalLayout {
             spacing: 16px;
@@ -3154,8 +3159,9 @@ component TrainerPage inherits Rectangle {
     // Exercise
     if AppState.trainer-view == 2: VerticalLayout {
         padding: 16px;
-        padding-left: 26px;
-        padding-right: 26px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 12px;
         HorizontalLayout {
             spacing: 12px;
@@ -3396,8 +3402,9 @@ component ScalesPage inherits Rectangle {
     // Overview
     if AppState.scales-view == 0: VerticalLayout {
         padding: 20px;
-        padding-left: 28px;
-        padding-right: 28px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 14px;
         HorizontalLayout {
             spacing: 12px;
@@ -3449,8 +3456,9 @@ component ScalesPage inherits Rectangle {
     // Exercise
     if AppState.scales-view == 1: VerticalLayout {
         padding: 18px;
-        padding-left: 26px;
-        padding-right: 26px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 12px;
         HorizontalLayout {
             spacing: 10px;
@@ -3536,8 +3544,9 @@ component ScalesPage inherits Rectangle {
     // Result
     if AppState.scales-view == 2: VerticalLayout {
         padding: 20px;
-        padding-left: 28px;
-        padding-right: 28px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 14px;
         HorizontalLayout {
             spacing: 12px;
@@ -3681,8 +3690,9 @@ component RhythmPage inherits Rectangle {
     // Overview
     if AppState.rhythm-view == 0: VerticalLayout {
         padding: 20px;
-        padding-left: 28px;
-        padding-right: 28px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 14px;
         HorizontalLayout {
             spacing: 12px;
@@ -3714,8 +3724,9 @@ component RhythmPage inherits Rectangle {
     // Exercise and result
     if AppState.rhythm-view != 0: VerticalLayout {
         padding: 18px;
-        padding-left: 26px;
-        padding-right: 26px;
+        padding-top: Theme.page-y;
+        padding-left: Theme.page-x;
+        padding-right: Theme.page-x;
         spacing: 12px;
         HorizontalLayout {
             spacing: 10px;
@@ -3873,14 +3884,13 @@ component ExitButton inherits Rectangle {
 
 component SettingsPage inherits Rectangle {
     property <bool> compact: self.width < 1400px || self.height < 800px;
-    property <length> pad-x: root.compact ? 32px : 64px;
     property <length> pad-y: root.compact ? 30px : 52px;
     property <length> gap: root.compact ? 48px : 96px;
-    property <length> column: (self.width - 2 * root.pad-x - root.gap) / 2;
+    property <length> column: (self.width - 2 * Theme.page-x - root.gap) / 2;
 
     title := Text {
-        x: root.pad-x;
-        y: root.pad-y;
+        x: Theme.page-x;
+        y: Theme.page-y;
         text: @tr("Settings");
         font-size: 26px;
         font-weight: 700;
@@ -3888,7 +3898,7 @@ component SettingsPage inherits Rectangle {
     }
     // Left: everything that can be changed or reset.
     VerticalLayout {
-        x: root.pad-x;
+        x: Theme.page-x;
         y: title.y + title.height + 12px;
         width: root.column;
         height: self.preferred-height;
@@ -3922,7 +3932,7 @@ component SettingsPage inherits Rectangle {
     }
     // Right: the device and the app.
     VerticalLayout {
-        x: root.pad-x + root.column + root.gap;
+        x: Theme.page-x + root.column + root.gap;
         y: title.y + title.height + 12px;
         width: root.column;
         height: self.preferred-height;
@@ -3940,7 +3950,7 @@ component SettingsPage inherits Rectangle {
         SettingRow { label: @tr("Version"); detail: "Klimpa " + AppState.version; }
     }
     HorizontalLayout {
-        x: root.width - root.pad-x - self.width;
+        x: root.width - Theme.page-x - self.width;
         y: root.height - root.pad-y - self.height;
         width: self.preferred-width;
         height: self.preferred-height;
@@ -4318,8 +4328,9 @@ component AchievementList inherits Rectangle {
 
 component StatsPage inherits VerticalLayout {
     padding: 20px;
-    padding-left: 32px;
-    padding-right: 32px;
+    padding-top: Theme.page-y;
+    padding-left: Theme.page-x;
+    padding-right: Theme.page-x;
     spacing: 14px;
     HorizontalLayout {
         height: 48px;
@@ -4455,8 +4466,9 @@ component RecordingItem inherits Rectangle {
 
 component RecordingsPage inherits VerticalLayout {
     padding: 20px;
-    padding-left: 28px;
-    padding-right: 28px;
+    padding-top: Theme.page-y;
+    padding-left: Theme.page-x;
+    padding-right: Theme.page-x;
     spacing: 14px;
     HorizontalLayout {
         spacing: 10px;
@@ -4464,8 +4476,8 @@ component RecordingsPage inherits VerticalLayout {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            Text { text: @tr("Recordings"); font-size: 24px; font-weight: 700; color: Theme.text; overflow: elide; }
-            Text { text: AppState.recs-summary; font-size: 12.5px; color: Theme.dim; overflow: elide; }
+            Text { text: @tr("Recordings"); font-size: 26px; font-weight: 700; color: Theme.text; overflow: elide; }
+            Text { text: AppState.recs-summary; font-size: 13px; color: Theme.dim; overflow: elide; }
         }
         SegmentedControl {
             items: [@tr("All"), "WAV", "MIDI"];

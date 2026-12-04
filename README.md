@@ -19,7 +19,7 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 
 ## Features
 
-- **Home** (shown on start, or tap the Klimpa logo): a greeting that fits the time of day,
+- **Home** (shown on start, or tap *Klimpa* at the top left): a greeting that fits the time of day,
   the lesson, chord level and scale to continue with, the practice time of the last
   seven days and the current streak.
 - **Play**: pick a SoundFont and an instrument (picture tiles), favorites (shown above the SoundFonts, the star removes one), live display of the
