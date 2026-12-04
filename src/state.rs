@@ -98,6 +98,8 @@ pub struct State {
     pub rhythm: RhythmSettings,
     /// Unlocked achievements and the day ("2026-12-04") they were reached.
     pub achievements: BTreeMap<String, String>,
+    /// How often a cat walked over the keys.
+    pub cats: u32,
 }
 
 /// Scale trainer progress and options.
@@ -172,6 +174,7 @@ impl Default for State {
             scales: ScaleSettings::default(),
             rhythm: RhythmSettings::default(),
             achievements: BTreeMap::new(),
+            cats: 0,
         }
     }
 }

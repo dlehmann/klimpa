@@ -1,6 +1,7 @@
 //! Application controller: connects the UI with library, state, synth, MIDI and video.
 
 mod achievements;
+mod cat;
 mod home_page;
 mod jam_page;
 mod keyboard;
@@ -105,6 +106,8 @@ struct App {
     message_until: Option<Instant>,
     /// End of the achievement notification.
     achievement_until: Option<Instant>,
+    /// When the cat has left the keyboard.
+    cat_until: Option<Instant>,
     keys_model: Rc<VecModel<PianoKey>>,
     /// MIDI note -> row in `keys_model`.
     key_rows: Vec<Option<usize>>,
@@ -187,6 +190,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         dirty: false,
         message_until: None,
         achievement_until: None,
+        cat_until: None,
         keys_model,
         key_rows,
         score: Score::default(),
@@ -567,6 +571,7 @@ impl App {
             }
         }
 
+        self.tick_cat();
         self.tick_player();
         self.tick_stats();
         self.tick_trainer();
@@ -1059,6 +1064,7 @@ impl App {
                 self.score.place(self.metro_position());
             }
             self.refresh_score(new_column);
+            self.watch_for_cat(&sounding);
         } else {
             self.score.skip(&sounding);
         }

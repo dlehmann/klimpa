@@ -83,7 +83,7 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   Drag or flick the daily bars to go back in time, or switch to a calendar year. Tap a day for
   its details.
 - **Achievements** (in *Statistics*): 15 goals for practising regularly, playing and
-  learning, with their progress. Earlier practice counts, too, and unlocked achievements stay
+  learning, with their progress, and a secret one. Earlier practice counts, too, and unlocked achievements stay
   when statistics or learning progress are reset.
 - **Settings**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
   the device down.

@@ -54,6 +54,9 @@ export global AppState {
     // C to B in the chosen naming.
     in property <[string]> note-names;
     in property <bool> sustain;
+    // A cat walks over the keys, starting at this white key.
+    in property <bool> cat;
+    in property <float> cat-from;
     in property <[PianoKey]> keys;
     in property <float> volume;
     in property <float> reverb;
@@ -1328,6 +1331,34 @@ component SoundPanel inherits Rectangle {
     }
 }
 
+// The cat walks from where it stepped on the keys towards the farther end of the keyboard.
+component PawPrints inherits Rectangle {
+    property <float> t: 0;
+    property <int> steps: 16;
+    property <float> direction: AppState.cat-from < 26 ? 1 : -1;
+    property <length> key: self.width / 52;
+    states [
+        walking when AppState.cat : {
+            t: 1;
+            in {
+                animate t { duration: 5s; }
+            }
+        }
+    ]
+    for i in root.steps: Image {
+        visible: AppState.cat;
+        source: Icons.paw;
+        colorize: #6b4a3a;
+        width: root.key * 0.95;
+        height: self.width;
+        x: (AppState.cat-from + 0.5 + root.direction * i * 1.6) * root.key - self.width / 2;
+        // Left and right paws, below the black keys.
+        y: root.height * (mod(i, 2) == 0 ? 0.74 : 0.88) - self.height / 2;
+        transform-rotation: root.direction * 90deg;
+        opacity: clamp(root.t * 1.25 * root.steps - i, 0, 1) * clamp((1 - root.t) * 6, 0, 1);
+    }
+}
+
 // Like the instrument itself: the music on top, then the controls and the keys at the
 // bottom edge, right above those of the real piano.
 component PlayPage inherits VerticalLayout {
@@ -1440,6 +1471,7 @@ component PlayPage inherits VerticalLayout {
             height: parent.height + 8px;
             note-names: AppState.note-names;
         }
+        PawPrints { }
     }
 }
 
@@ -4231,7 +4263,7 @@ component PracticeStats inherits VerticalLayout {
 
 component AchievementTile inherits Rectangle {
     in property <AchievementCard> card;
-    property <color> tone: root.card.group == 0 ? Theme.accent : root.card.group == 1 ? Theme.accent2 : Theme.ok;
+    property <color> tone: root.card.group == 0 ? Theme.accent : root.card.group == 1 ? Theme.accent2 : root.card.group == 2 ? Theme.ok : Theme.red;
     border-radius: Theme.radius;
     background: root.card.unlocked ? Theme.panel2 : Theme.panel;
     border-width: root.card.unlocked ? 2px : 0;
@@ -4247,7 +4279,7 @@ component AchievementTile inherits Rectangle {
                 border-radius: 18px;
                 background: root.card.unlocked ? root.tone : Theme.fill;
                 Image {
-                    source: root.card.group == 0 ? Icons.metronome : root.card.group == 1 ? Icons.piano : Icons.learn;
+                    source: root.card.group == 0 ? Icons.metronome : root.card.group == 1 ? Icons.piano : root.card.group == 2 ? Icons.learn : Icons.paw;
                     colorize: root.card.unlocked ? Theme.bg : Theme.dim;
                     width: 20px;
                     height: 20px;
@@ -4271,7 +4303,7 @@ component AchievementTile inherits Rectangle {
 }
 
 component AchievementList inherits Rectangle {
-    property <int> columns: 5;
+    property <int> columns: 4;
     property <length> gap: 12px;
     property <int> rows: Math.ceil(AppState.achievements.length / root.columns);
     for card[i] in AppState.achievements: AchievementTile {

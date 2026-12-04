@@ -19,6 +19,8 @@ pub enum Group {
     Habit,
     Keys,
     Learning,
+    /// Not revealed before it is unlocked.
+    Secret,
 }
 
 pub struct Achievement {
@@ -53,6 +55,7 @@ pub struct Facts {
     pub perfect_scales: u32,
     /// Rhythms with three stars.
     pub perfect_rhythms: u32,
+    pub cats: u32,
 }
 
 impl Facts {
@@ -79,6 +82,7 @@ impl Facts {
             scales_done: both_hands(1),
             perfect_scales: both_hands(3),
             perfect_rhythms: state.rhythm.stars.values().filter(|&&s| s >= 3).count() as u32,
+            cats: state.cats,
         }
     }
 
@@ -208,6 +212,14 @@ pub const ACHIEVEMENTS: &[Achievement] = &[
         info: ("Three stars for every rhythm", "Drei Sterne für jeden Rhythmus"),
         goal: RHYTHMS.len() as u32,
         value: |f| f.perfect_rhythms,
+    },
+    Achievement {
+        id: "cat",
+        group: Group::Secret,
+        name: ("Kitten on the keys", "Katzenmusik"),
+        info: ("Let a cat walk over the keys", "Eine Katze über die Tasten laufen lassen"),
+        goal: 1,
+        value: |f| f.cats,
     },
 ];
 

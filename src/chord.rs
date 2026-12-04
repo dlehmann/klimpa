@@ -1,5 +1,7 @@
 //! Chord recognition from a set of MIDI notes.
 
+use crate::i18n::tr;
+
 const ENGLISH: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const GERMAN: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B", "H"];
 
@@ -91,8 +93,24 @@ pub fn detect(notes: &[u8], german: bool) -> Option<String> {
     })
 }
 
+/// Keys next to each other that only a cat presses at once.
+const CAT_KEYS: usize = 5;
+
+/// The middle of a cluster of neighbouring keys (sorted notes) if it looks like a cat on the keyboard.
+pub fn detect_cat(notes: &[u8]) -> Option<u8> {
+    notes.chunk_by(|a, b| b - a <= 2).find(|run| run.len() >= CAT_KEYS).map(|run| run[run.len() / 2])
+}
+
+/// Shown instead of a chord symbol.
+pub fn cat_name() -> String {
+    tr("Cat", "Katze")
+}
+
 /// Splits a chord symbol into its root and the rest: "F♯m7/A" -> ("F♯", "m7/A").
 pub fn split_symbol(symbol: &str) -> (&str, &str) {
+    if symbol == cat_name() {
+        return (symbol, "");
+    }
     let accidental = |c: char| c == '♯' || c == '♭';
     let end = symbol.char_indices().skip(1).find(|&(_, c)| !accidental(c)).map_or(symbol.len(), |(i, _)| i);
     symbol.split_at(end)
@@ -108,6 +126,18 @@ mod tests {
         assert_eq!(split_symbol("Cmaj7"), ("C", "maj7"));
         assert_eq!(split_symbol("E♭"), ("E♭", ""));
         assert_eq!(split_symbol(""), ("", ""));
+    }
+
+    #[test]
+    fn cats() {
+        assert_eq!(detect_cat(&[60, 62, 64, 65, 67]), Some(64));
+        assert_eq!(detect_cat(&[36, 60, 61, 62, 63, 64, 65]), Some(63));
+        // Four neighbours and ordinary chords are played by people.
+        assert_eq!(detect_cat(&[60, 62, 64, 65]), None);
+        assert_eq!(detect_cat(&[36, 48, 60, 62, 64, 67, 70]), None);
+        assert_eq!(detect_cat(&[]), None);
+        let name = cat_name();
+        assert_eq!(split_symbol(&name), (name.as_str(), ""));
     }
 
     #[test]

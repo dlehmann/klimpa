@@ -60,14 +60,20 @@ impl App {
                     None if a.goal > 1 => format!("{} / {}", thousands(value), thousands(a.goal)),
                     None => String::new(),
                 };
+                let (name, info) = if a.group == Group::Secret && unlocked.is_none() {
+                    ("???".to_string(), tr("Secret achievement", "Geheimer Erfolg"))
+                } else {
+                    (tr(a.name.0, a.name.1), tr(a.info.0, a.info.1))
+                };
                 AchievementCard {
-                    name: tr(a.name.0, a.name.1).into(),
-                    info: tr(a.info.0, a.info.1).into(),
+                    name: name.into(),
+                    info: info.into(),
                     status: status.into(),
                     group: match a.group {
                         Group::Habit => 0,
                         Group::Keys => 1,
                         Group::Learning => 2,
+                        Group::Secret => 3,
                     },
                     unlocked: unlocked.is_some(),
                     progress: value as f32 / a.goal as f32,
