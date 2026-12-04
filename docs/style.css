@@ -28,9 +28,11 @@ a { color: inherit; text-underline-offset: 0.2em; }
 .skip:focus { left: 10px; top: 10px; }
 
 /* ---------- Hero: laid out like the play page of the app */
-.hero { display: flex; flex-direction: column; min-height: max(100svh, 640px); background: var(--lacquer); color: #eef1f8; overflow: hidden; }
+.hero { position: relative; display: flex; flex-direction: column; min-height: max(100svh, 640px); background: var(--lacquer); color: #eef1f8; overflow: hidden; }
 .bar { display: flex; align-items: center; justify-content: space-between; padding: 14px var(--pad) 0; }
-.logo img { width: 136px; }
+.logo img { width: 200px; }
+.hero .bar { position: absolute; top: 0; right: 0; }
+.mark { display: block; margin-bottom: clamp(10px, 2vh, 24px); width: clamp(170px, min(28vw, 64vh - 216px), 440px); }
 .bar nav { display: flex; gap: clamp(16px, 2.5vw, 34px); font-weight: 500; font-size: 1.05rem; }
 .bar nav a { text-decoration: none; padding: 10px 0; }
 .bar nav a:hover { text-decoration: underline; }
@@ -117,7 +119,7 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
 }
 @media (max-width: 640px) {
   body { font-size: 1.0625rem; }
-  .logo img { width: 112px; }
+  .logo img, .mark { width: 160px; }
   .bar .wide { display: none; }
   .intro { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .intro div p { font-size: 1.1rem; }
