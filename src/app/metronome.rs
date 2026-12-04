@@ -19,6 +19,11 @@ pub fn beat_unit(beats: u32) -> u32 {
     if beats == 6 { 8 } else { 4 }
 }
 
+/// Length of a beat in quarter notes.
+fn quarters(beats: u32) -> f32 {
+    4.0 / beat_unit(beats) as f32
+}
+
 fn meter_text(beats: u32) -> String {
     format!("{beats}/{}", beat_unit(beats))
 }
@@ -39,7 +44,10 @@ impl App {
     pub(super) fn metro_refresh(&self) {
         let m = self.store.state.metronome.clone();
         let on = self.seq_mode == SeqMode::Metronome;
+        let quarters = quarters(m.beats);
         self.with_state(|s| {
+            s.set_score_speed(if on { m.bpm as f32 / 60.0 * quarters } else { 0.0 });
+            s.set_score_bar(m.beats as f32 * quarters);
             s.set_metro_on(on);
             s.set_metro_bpm(m.bpm as i32);
             s.set_metro_beats(m.beats as i32);
@@ -56,6 +64,12 @@ impl App {
         let m = &self.store.state.metronome;
         let beats = beat_unit(m.beats) as f64 / 4.0;
         (self.seq_mode == SeqMode::Metronome).then(|| Duration::from_secs_f64(beats * 60.0 / m.bpm as f64))
+    }
+
+    /// Quarter notes since the metronome was started, while it runs.
+    pub(super) fn metro_position(&self) -> Option<f32> {
+        let position = self.seq.as_ref().filter(|_| self.seq_mode == SeqMode::Metronome)?.position()?;
+        Some((position.abs / PPQ as f64) as f32 * quarters(self.store.state.metronome.beats))
     }
 
     fn metro_toggle(&mut self) {
@@ -97,6 +111,8 @@ impl App {
             seq.set_pattern(Pattern::new(m.beats * PPQ, Vec::new()), SwapAt::Now, &[]);
             seq.start(0);
             app.seq_mode = SeqMode::Metronome;
+            // What was played before has no place in the bars.
+            app.clear_score();
             app.metro_refresh();
         });
     }
@@ -128,7 +144,7 @@ impl App {
             }
             self.rec_tempo(bpm as f64);
         }
-        self.with_state(|s| s.set_metro_bpm(bpm as i32));
+        self.metro_refresh();
     }
 
     fn metro_cycle_meter(&mut self) {
@@ -141,6 +157,8 @@ impl App {
                 seq.set_beats_per_bar(next);
                 seq.set_pattern(Pattern::new(next * PPQ, Vec::new()), SwapAt::Now, &[]);
             }
+            // The bar lines move.
+            self.clear_score();
         }
         self.metro_refresh();
     }
@@ -165,6 +183,10 @@ impl App {
             .as_ref()
             .and_then(|s| s.position())
             .map_or(-1, |p| ((p.abs / PPQ as f64).floor() as i64).rem_euclid(beats) as i32);
-        self.with_state(|s| s.set_metro_beat(beat));
+        let position = self.metro_position();
+        self.with_state(|s| {
+            s.set_metro_beat(beat);
+            s.set_score_beat(position.unwrap_or_default());
+        });
     }
 }

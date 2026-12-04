@@ -242,6 +242,10 @@ export struct ScoreChord {
     bars: [ScoreBar],
     // Seconds the bars need.
     span: float,
+    // The symbol is a chord that differs from the one before.
+    new-chord: bool,
+    // Quarter notes since the metronome was started; -1 = it was off.
+    beat: float,
 }
 
 export component Btn inherits Rectangle {
@@ -892,8 +896,39 @@ component ChordSymbol inherits Rectangle {
     }
 }
 
+// A column on the scrolling staff. The small chord symbol appears once it is clear of the big one at `limit`.
+component RollingColumn inherits Rectangle {
+    in property <ScoreChord> chord;
+    in property <length> gap;
+    in property <length> top;
+    in property <length> baseline;
+    in property <length> limit;
+    in property <color> ink;
+    width: 3.6 * root.gap;
+    // Columns that would touch the clefs are hidden.
+    visible: root.chord.beat >= 0 && root.x > 5 * root.gap;
+    symbol := ChordSymbol {
+        x: 0;
+        visible: root.chord.new-chord;
+        opacity: clamp((root.limit - root.x - self.width) / root.gap, 0, 1);
+        chord: root.chord;
+        size: 1.75 * root.gap;
+        suffix-scale: 0.72;
+        baseline: root.baseline;
+        ink: Theme.text.mix(Theme.dim, 0.4);
+    }
+    ScoreNotes {
+        chord: root.chord;
+        gap: root.gap;
+        top: root.top;
+        cx: 1.8 * root.gap;
+        ink: root.ink;
+    }
+}
+
 // Grand staff that writes down what is played: the current notes at a fixed place with their
-// chord in big letters, everything before them to the left.
+// chord in big letters, everything before them to the left. With a tempo, it scrolls steadily
+// and has bar lines.
 export component ScoreView inherits Rectangle {
     in property <[ScoreChord]> past;
     in property <ScoreChord> now;
@@ -904,6 +939,23 @@ export component ScoreView inherits Rectangle {
     // Seconds since the current notes were struck.
     in property <float> time;
     in property <string> placeholder;
+    // Quarter notes since the start of the metronome (updated now and then), quarter notes per
+    // second (0 = no tempo) and per bar.
+    in property <float> beat;
+    in property <float> speed;
+    in property <float> bar: 4;
+    property <bool> rolling: root.speed > 0;
+    // Follows `beat` smoothly from frame to frame.
+    property <float> base;
+    property <duration> since;
+    property <float> position: root.rolling ? root.base + (animation-tick() - root.since) / 1s * root.speed : 0;
+    changed beat => {
+        root.base = abs(root.beat - root.position) > 0.1 ? root.beat : root.position + (root.beat - root.position) * 0.1;
+        root.since = animation-tick();
+    }
+    property <length> quarter: 6 * root.gap;
+    // Where notes are when they are struck.
+    property <length> strike: root.now-x + 2.6 * root.gap;
     out property <length> now-x: Math.round(self.width * 0.66 / 1px) * 1px;
     property <length> gap: self.height / 27.5;
     property <length> top: Math.round((self.height - 15.2 * root.gap) / 1px) * 1px;
@@ -945,8 +997,39 @@ export component ScoreView inherits Rectangle {
         color: Theme.dim;
     }
 
+    if root.rolling: Rectangle {
+        property <int> first: Math.max(0, Math.ceil((root.position - root.strike / root.quarter) / root.bar));
+        for i in Math.ceil(root.width / (root.bar * root.quarter)) + 1: Rectangle {
+            // Just in front of the notes on the first beat.
+            x: root.strike + ((parent.first + i) * root.bar - root.position) * root.quarter - 1.1 * root.gap;
+            y: root.top + StaffGrid.y(38, root.gap);
+            width: root.gap > 20px ? 2px : 1px;
+            height: StaffGrid.y(18, root.gap) - StaffGrid.y(38, root.gap);
+            visible: self.x > 5 * root.gap;
+            background: Theme.dim;
+        }
+        for c in root.past: RollingColumn {
+            x: root.strike + (c.beat - root.position) * root.quarter - 1.8 * root.gap;
+            chord: c;
+            gap: root.gap;
+            top: root.top;
+            baseline: root.baseline;
+            limit: root.now-x;
+            ink: Theme.text;
+        }
+        RollingColumn {
+            x: root.strike + (root.now.beat - root.position) * root.quarter - 1.8 * root.gap;
+            chord: root.now;
+            gap: root.gap;
+            top: root.top;
+            baseline: root.baseline;
+            limit: root.now-x;
+            ink: root.held ? Theme.accent : Theme.text;
+        }
+    }
+
     // Aligned to the right, so older columns move out on the left.
-    columns := HorizontalLayout {
+    if !root.rolling: columns := HorizontalLayout {
         x: root.now-x - self.width;
         y: 0;
         width: self.preferred-width;
@@ -982,7 +1065,7 @@ export component ScoreView inherits Rectangle {
         size: full.size * min(1, (root.width - root.now-x - 1.5 * root.gap) / max(1px, full.width));
         baseline: root.baseline;
     }
-    ScoreNotes {
+    if !root.rolling: ScoreNotes {
         x: root.now-x;
         y: 0;
         width: root.width - root.now-x;

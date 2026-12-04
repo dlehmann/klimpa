@@ -10,7 +10,7 @@ const TOGETHER: Duration = Duration::from_millis(90);
 /// Notes held at most this long after the next ones were struck do not count as held on.
 const LEGATO: Duration = Duration::from_millis(150);
 /// Columns kept besides the current one; more never fit on the screen.
-const MAX_PAST: usize = 24;
+const MAX_PAST: usize = 32;
 
 struct Column {
     /// The notes struck, sorted.
@@ -20,6 +20,8 @@ struct Column {
     started: Instant,
     /// Length of a quarter note if there was a tempo.
     quarter: Option<Duration>,
+    /// Quarter notes since the metronome was started.
+    beat: Option<f32>,
     /// When notes of this column were released.
     released: Vec<(u8, Instant)>,
 }
@@ -79,6 +81,10 @@ pub struct Bar {
 pub struct Written {
     pub notes: Vec<u8>,
     pub symbol: String,
+    /// The symbol is a chord that differs from the one before.
+    pub new_chord: bool,
+    /// Quarter notes since the metronome was started.
+    pub beat: Option<f32>,
     /// Note values in sixteenths per staff; `None` without a tempo or while notes are held.
     pub values: [Option<u8>; 2],
     pub bars: Vec<Bar>,
@@ -123,6 +129,7 @@ impl Score {
                     harmony: Vec::new(),
                     started: now,
                     quarter,
+                    beat: None,
                     released: Vec::new(),
                 });
                 self.columns.last_mut().unwrap()
@@ -135,6 +142,13 @@ impl Score {
         column.harmony.sort_unstable();
         column.harmony.dedup();
         new
+    }
+
+    /// Puts the current column at this position (in quarter notes) of the metronome.
+    pub fn place(&mut self, beat: Option<f32>) {
+        if let Some(c) = self.columns.last_mut() {
+            c.beat = beat;
+        }
     }
 
     /// Follows the held notes without writing them down (other pages).
@@ -159,13 +173,21 @@ impl Score {
         !self.sounding.is_empty()
     }
 
-    fn write(&self, i: usize, symbol: String, now: Instant) -> Written {
+    fn write(&self, i: usize, symbol: String, new_chord: bool, now: Instant) -> Written {
         let c = &self.columns[i];
         let next = self.columns.get(i + 1).map(|n| n.started);
         let bars = self.bars(i, next, now);
         let until_next = next.map_or(0.0, |n| n.duration_since(c.started).as_secs_f32());
         let span = bars.iter().map(|b| if b.through { until_next } else { b.seconds.unwrap_or(0.0) }).fold(0.0, f32::max);
-        Written { notes: c.notes.clone(), symbol, values: [self.value(i, 0), self.value(i, 1)], bars, span }
+        Written {
+            notes: c.notes.clone(),
+            symbol,
+            new_chord,
+            beat: c.beat,
+            values: [self.value(i, 0), self.value(i, 1)],
+            bars,
+            span,
+        }
     }
 
     /// Value of the notes of a column on one staff.
@@ -206,7 +228,10 @@ impl Score {
 
     /// The column played last.
     pub fn current(&self, german: bool, now: Instant) -> Option<Written> {
-        self.columns.last().map(|c| self.write(self.columns.len() - 1, c.symbol(german), now))
+        let (c, before) = self.columns.split_last()?;
+        let chord = c.chord(german);
+        let new_chord = chord.is_some() && chord != before.iter().rev().find_map(|c| c.chord(german));
+        Some(self.write(before.len(), c.symbol(german), new_chord, now))
     }
 
     /// The columns before it, oldest first. A chord is only named where it changes.
@@ -215,11 +240,12 @@ impl Score {
         (0..self.columns.len().saturating_sub(1))
             .map(|i| {
                 let chord = self.columns[i].chord(german);
-                let symbol = if chord == last { String::new() } else { chord.clone().unwrap_or_default() };
+                let new_chord = chord.is_some() && chord != last;
+                let symbol = if new_chord { chord.clone().unwrap_or_default() } else { String::new() };
                 if chord.is_some() {
                     last = chord;
                 }
-                self.write(i, symbol, now)
+                self.write(i, symbol, new_chord, now)
             })
             .collect()
     }
@@ -265,6 +291,24 @@ mod tests {
         let names: Vec<String> = past(&s).into_iter().map(|(_, n)| n).collect();
         assert_eq!(names, ["C", ""]);
         assert_eq!(s.current(false, Instant::now()).unwrap().symbol, "Dm");
+    }
+
+    #[test]
+    fn current_chord_is_new_only_when_it_changes() {
+        let mut s = Score::default();
+        let c: &[u8] = &[60, 64, 67];
+        let mut new_chord = |ms, notes: &[u8]| {
+            play(&mut s, &[(ms, notes)]);
+            s.place(Some(ms as f32));
+            let now = s.current(false, Instant::now()).unwrap();
+            assert_eq!(now.beat, Some(ms as f32));
+            now.new_chord
+        };
+        assert!(new_chord(0, c));
+        // A single note in between has a name, but is no chord.
+        assert!(!new_chord(500, &[72]));
+        assert!(!new_chord(1000, c));
+        assert!(new_chord(1500, &[62, 65, 69]));
     }
 
     #[test]

@@ -46,6 +46,11 @@ export global AppState {
     in property <bool> score-held;
     // Seconds since the current notes were struck.
     in property <float> score-time;
+    // While the metronome runs, the staff scrolls: quarter notes since its start, quarter notes
+    // per second (0 = off) and per bar.
+    in property <float> score-beat;
+    in property <float> score-speed;
+    in property <float> score-bar: 4;
     // C to B in the chosen naming.
     in property <[string]> note-names;
     in property <bool> sustain;
@@ -1340,6 +1345,9 @@ component PlayPage inherits VerticalLayout {
             empty: AppState.score-empty;
             held: AppState.score-held;
             time: AppState.score-time;
+            beat: AppState.score-beat;
+            speed: AppState.score-speed;
+            bar: AppState.score-bar;
             placeholder: @tr("Play something …");
         }
         if root.sounds-open: SoundPanel {

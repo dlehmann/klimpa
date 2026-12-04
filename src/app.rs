@@ -1055,6 +1055,9 @@ impl App {
         let chord = chord::detect(&sounding, german).unwrap_or_default();
         if self.current_page() == Page::Play {
             let new_column = self.score.update(&sounding, Instant::now(), self.metro_quarter());
+            if new_column {
+                self.score.place(self.metro_position());
+            }
             self.refresh_score(new_column);
         } else {
             self.score.skip(&sounding);
@@ -1918,6 +1921,8 @@ fn score_chord(column: &Written) -> ScoreChord {
         stems: model(stems),
         bars,
         span: column.span,
+        new_chord: column.new_chord,
+        beat: column.beat.unwrap_or(-1.0),
     }
 }
 
