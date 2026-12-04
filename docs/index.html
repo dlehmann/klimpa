@@ -1,0 +1,169 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Klimpa – piano companion for Linux tablets</title>
+<meta name="description" content="Klimpa turns a Linux tablet into a practice companion for your digital piano: sounds, chord names, a backing band, a loop station and trainers. Free and open source.">
+<meta name="theme-color" content="#0d0f16">
+<meta property="og:title" content="Klimpa – piano companion for Linux tablets">
+<meta property="og:description" content="Sounds, chord names, a backing band, a loop station and trainers for your digital piano. Free and open source.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://dlehmann.github.io/klimpa/">
+<meta property="og:image" content="https://dlehmann.github.io/klimpa/img/social-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" href="img/icon.svg" type="image/svg+xml">
+<link rel="preload" href="fonts/klimpa-text-800.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="style.css">
+<script src="piano.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#features">Skip to the features</a>
+
+<div class="hero">
+  <header class="bar">
+    <a class="logo" href="./"><img src="img/logo.svg" alt="Klimpa" width="1020" height="400"></a>
+    <nav aria-label="Main">
+      <a class="wide" href="#features">Features</a>
+      <a href="#install">Install</a>
+      <a href="https://github.com/dlehmann/klimpa">GitHub</a>
+    </nav>
+  </header>
+
+  <main class="intro">
+    <div>
+      <h1>A companion for your digital piano</h1>
+      <p>Klimpa runs on a Linux tablet on the music rest. It names the chords you play, brings a band and keeps track of your practice.</p>
+      <p class="actions">
+        <a class="btn primary" href="#install">Install Klimpa</a>
+        <a class="btn" href="#features">See what it does</a>
+      </p>
+    </div>
+    <p class="chord" id="chord" aria-live="polite"><b>G</b><span>7</span></p>
+  </main>
+
+  <div class="staff" id="staff" aria-hidden="true"></div>
+
+  <div class="keys-hint"><span id="hint">Go on, play something.</span></div>
+  <div class="keys" id="keys" role="group" aria-label="Playable piano. With a keyboard, use the letters A to L."></div>
+</div>
+
+<div id="features">
+  <section class="lead">
+    <div class="text">
+      <h2>See what you play</h2>
+      <p>Connect the piano by USB and play it with any SoundFont. Klimpa writes every note on the staff, puts the chord name above it and records it all as MIDI or WAV if you like.</p>
+    </div>
+    <img class="tablet" src="img/play-1600.webp" srcset="img/play-800.webp 800w, img/play-1600.webp 1600w" sizes="(max-width: 1180px) 94vw, 1100px" width="1600" height="1067" alt="The play page: a G7 chord on the grand staff, with the pressed keys lit on the keyboard below">
+  </section>
+
+  <section class="split">
+    <img class="tablet" loading="lazy" src="img/instruments-1600.webp" srcset="img/instruments-800.webp 800w, img/instruments-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 680px" width="1600" height="1067" alt="The instruments of a SoundFont as tiles, from concert grand to tubular bells">
+    <div class="text">
+      <h2>Any instrument you like</h2>
+      <p>SoundFonts are files full of sampled instruments, and many of them are free. Drop one into Klimpa’s folder and your piano becomes a concert grand, an organ or a vibraphone.</p>
+      <p>Star your favorites to switch between them while you play.</p>
+    </div>
+  </section>
+
+  <section class="split flip">
+    <img class="tablet" loading="lazy" src="img/jam-1600.webp" srcset="img/jam-800.webp 800w, img/jam-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 680px" width="1600" height="1067" alt="The jam session with the current chord C, the next chord G and the notes of the pentatonic scale marked on the keys">
+    <div class="text">
+      <h2>Jam with a band</h2>
+      <p>Pick a chord progression, a key and one of nine styles from pop to bossa nova. Drums, bass and chords start playing, and Klimpa shows which chord comes next.</p>
+      <p>Not sure what to improvise? The notes that fit are marked on the keys.</p>
+    </div>
+  </section>
+
+  <section class="split">
+    <img class="tablet" loading="lazy" src="img/loop-1600.webp" srcset="img/loop-800.webp 800w, img/loop-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 680px" width="1600" height="1067" alt="The loop station with five tracks: drums, bass, electric piano, vibraphone and grand piano">
+    <div class="text">
+      <h2>Build a song in loops</h2>
+      <p>Record up to twelve tracks on top of each other, each with its own sound. Add drums, mute what gets in the way and save the result as a WAV file.</p>
+    </div>
+  </section>
+
+  <section class="trainers">
+    <h2>Practise what songs are made of</h2>
+    <div class="three">
+      <figure>
+        <img loading="lazy" src="img/trainer-chords.webp" width="900" height="600" alt="Chord trainer praising a correct A minor chord">
+        <figcaption><h3>Chords</h3><p>Eight levels, from the six chords you always need to inversions and sevenths.</p></figcaption>
+      </figure>
+      <figure>
+        <img loading="lazy" src="img/trainer-scales.webp" width="900" height="600" alt="Scale trainer showing C major with finger numbers">
+        <figcaption><h3>Scales</h3><p>Fifteen scales with fingering for each hand, and a tip on what to even out.</p></figcaption>
+      </figure>
+      <figure>
+        <img loading="lazy" src="img/trainer-rhythm.webp" width="900" height="600" alt="Rhythm trainer showing eighth notes as blocks on a beat grid">
+        <figcaption><h3>Rhythm</h3><p>Nine rhythms to play on any key. Klimpa hears whether you rush or drag.</p></figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section class="split flip">
+    <img class="tablet" loading="lazy" src="img/learn-1600.webp" srcset="img/learn-800.webp 800w, img/learn-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 680px" width="1600" height="1067" alt="The learn page with the three trainers and placeholder courses">
+    <div class="text">
+      <h2>Bring your own courses</h2>
+      <p>Put your piano videos in a folder and they become a library that remembers where you stopped. Slow a lesson down, repeat a passage and play along while it runs.</p>
+    </div>
+  </section>
+
+  <section class="split">
+    <img class="tablet" loading="lazy" src="img/stats-1600.webp" srcset="img/stats-800.webp 800w, img/stats-1600.webp 1600w" sizes="(max-width: 860px) 94vw, 680px" width="1600" height="1067" alt="Practice statistics with minutes per day and the current streak">
+    <div class="text">
+      <h2>Watch it add up</h2>
+      <p>Klimpa counts your practice time by itself and shows it per day or for the whole year. There are achievements, too. One of them is a secret.</p>
+    </div>
+  </section>
+</div>
+
+<section class="install" id="install">
+  <div class="inner">
+    <h2>Install Klimpa</h2>
+    <p class="needs">You need Linux, ideally a touch screen, and at least one SoundFont. A piano with USB-MIDI is optional, because the keys on the screen work as well.</p>
+    <ol>
+      <li>
+        <h3>Get the dependencies</h3>
+        <fieldset class="distro">
+          <legend>Your distribution</legend>
+          <label><input type="radio" name="distro" value="ubuntu" checked><span>Ubuntu, Debian</span></label>
+          <label><input type="radio" name="distro" value="arch"><span>Arch Linux</span></label>
+        </fieldset>
+        <pre class="for-ubuntu"><code>sudo apt install git curl build-essential pkg-config libfluidsynth-dev \
+  libasound2-dev libudev-dev libinput-dev libxkbcommon-dev libgbm-dev \
+  libdrm-dev libfontconfig-dev libgstreamer1.0-dev \
+  libgstreamer-plugins-base1.0-dev gstreamer1.0-plugins-base \
+  gstreamer1.0-plugins-good gstreamer1.0-libav fonts-inter
+curl https://sh.rustup.rs -sSf | sh</code></pre>
+        <pre class="for-arch"><code>sudo pacman -S git base-devel rustup fluidsynth alsa-lib gstreamer \
+  gst-plugins-base gst-plugins-good gst-libav
+rustup default stable</code></pre>
+      </li>
+      <li>
+        <h3>Build it</h3>
+        <pre><code>git clone https://github.com/dlehmann/klimpa.git
+cd klimpa
+cargo build --release</code></pre>
+      </li>
+      <li>
+        <h3>Add a SoundFont and play</h3>
+        <p>FluidR3 is a free one to start with. It has all the General MIDI instruments and the drums for the jam session. Any other <code>.sf2</code> or <code>.sf3</code> file goes into the same folder.</p>
+        <pre class="for-ubuntu"><code>sudo apt install fluid-soundfont-gm
+cp /usr/share/sounds/sf2/FluidR3_GM.sf2 soundfonts/
+./target/release/klimpa --fullscreen .</code></pre>
+        <pre class="for-arch"><code>sudo pacman -S soundfont-fluid
+cp /usr/share/soundfonts/FluidR3_GM.sf2 soundfonts/
+./target/release/klimpa --fullscreen .</code></pre>
+      </li>
+    </ol>
+    <p>Setting up a Surface as a dedicated piano tablet? The <a href="https://github.com/dlehmann/klimpa#reference-setup-surface-pro-7-with-ubuntu">reference setup</a> covers it step by step.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Klimpa is free software under the <a href="https://github.com/dlehmann/klimpa/blob/master/LICENSE">GPL-3.0</a>. It ships without SoundFonts and courses.</p>
+  <p><a href="https://github.com/dlehmann/klimpa">Source code</a> <a href="https://github.com/dlehmann/klimpa/issues">Report a problem</a> <a href="impressum.html" lang="de" hreflang="de">Datenschutz und Impressum</a></p>
+</footer>
+</body>
+</html>
