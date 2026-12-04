@@ -956,12 +956,12 @@ component RoundButton inherits Rectangle {
     in property <color> fill: Theme.accent;
     in property <color> ink: #111;
     callback clicked;
-    width: 64px;
-    height: 64px;
-    border-radius: 32px;
+    width: self.height;
+    height: Theme.control;
+    border-radius: self.height / 2;
     background: root.fill;
     opacity: ta.pressed ? 0.7 : 1;
-    Image { source: root.icon; colorize: root.ink; width: 26px; height: 26px; }
+    Image { source: root.icon; colorize: root.ink; width: 22px; height: 22px; }
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
@@ -973,7 +973,7 @@ component PadButton inherits Rectangle {
     in property <bool> on;
     callback clicked;
     width: max(52px, label.preferred-width + 24px);
-    height: 48px;
+    height: Theme.control;
     border-radius: 12px;
     background: root.on ? Theme.accent : Theme.button;
     opacity: ta.pressed ? 0.7 : 1;
@@ -988,7 +988,7 @@ component RepeatButton inherits Rectangle {
     callback step();
     property <bool> repeating;
     width: 52px;
-    height: 48px;
+    height: Theme.control;
     border-radius: 12px;
     background: Theme.button;
     opacity: ta.pressed ? 0.7 : 1;
@@ -1020,7 +1020,7 @@ component RecorderBar inherits Rectangle {
     property <bool> mine: AppState.rec-source == root.source;
     property <bool> active: root.mine && AppState.rec-active;
     property <bool> take: root.mine && AppState.rec-has-take && !AppState.rec-active;
-    height: 64px;
+    height: Theme.control;
     HorizontalLayout {
         spacing: 8px;
         VerticalLayout {
@@ -1044,14 +1044,23 @@ component RecorderBar inherits Rectangle {
                 letter-spacing: root.title ? 0px : 1px;
                 color: root.active ? Theme.red : root.title ? Theme.text : Theme.dim;
             }
-            Text {
-                text: root.active || root.take ? AppState.rec-time : @tr("Press and play");
-                font-size: root.active || root.take ? 18px : 14px;
-                font-weight: root.active || root.take ? 700 : 400;
-                color: root.active || root.take ? Theme.text : Theme.dim;
-                overflow: elide;
+            HorizontalLayout {
+                spacing: 10px;
+                Text {
+                    text: root.active || root.take ? AppState.rec-time : @tr("Press and play");
+                    font-size: root.active || root.take ? 18px : 14px;
+                    font-weight: root.active || root.take ? 700 : 400;
+                    color: root.active || root.take ? Theme.text : Theme.dim;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.take ? AppState.rec-info : "";
+                    font-size: 12px;
+                    color: Theme.dim;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
-            if root.take && AppState.rec-info != "": Text { text: AppState.rec-info; font-size: 12px; color: Theme.dim; overflow: elide; }
         }
         if root.take: VerticalLayout {
             alignment: center;
@@ -1071,12 +1080,11 @@ component Tempo inherits HorizontalLayout {
     in property <int> bpm;
     in property <int> beats;
     in property <int> beat: -1;
-    in property <length> size: 48px;
     callback changed(int);
     spacing: 8px;
     VerticalLayout {
         alignment: center;
-        RepeatButton { width: root.size; height: root.size; text: "−"; step => { root.changed(-1); } }
+        RepeatButton { text: "−"; step => { root.changed(-1); } }
     }
     VerticalLayout {
         alignment: center;
@@ -1101,24 +1109,23 @@ component Tempo inherits HorizontalLayout {
     }
     VerticalLayout {
         alignment: center;
-        RepeatButton { width: root.size; height: root.size; text: "+"; step => { root.changed(1); } }
+        RepeatButton { text: "+"; step => { root.changed(1); } }
     }
 }
 
 // Recorder of the play page; a finished take can be played, exported or discarded next to it.
 component PlayRecorder inherits HorizontalLayout {
-    in property <length> size;
     property <bool> mine: AppState.rec-source == 0;
     property <bool> active: root.mine && AppState.rec-active;
     property <bool> take: root.mine && AppState.rec-has-take && !AppState.rec-active;
     spacing: 8px;
-    if root.take: PadButton { width: root.size; height: root.size; icon: AppState.rec-playing ? Icons.stop : Icons.play; has-icon: true; on: AppState.rec-playing; clicked => { AppState.rec-play(); } }
-    if root.take: PadButton { height: root.size; text: "MIDI"; clicked => { AppState.rec-export-midi(); } }
-    if root.take: PadButton { height: root.size; text: "WAV"; clicked => { AppState.rec-export-wav(); } }
-    if root.take: PadButton { width: root.size; height: root.size; icon: Icons.trash; has-icon: true; clicked => { AppState.rec-discard(); } }
+    if root.take: PadButton { icon: AppState.rec-playing ? Icons.stop : Icons.play; has-icon: true; on: AppState.rec-playing; clicked => { AppState.rec-play(); } }
+    if root.take: PadButton { text: "MIDI"; clicked => { AppState.rec-export-midi(); } }
+    if root.take: PadButton { text: "WAV"; clicked => { AppState.rec-export-wav(); } }
+    if root.take: PadButton { icon: Icons.trash; has-icon: true; clicked => { AppState.rec-discard(); } }
     Rectangle {
-        width: root.take ? root.size : row.preferred-width;
-        height: root.size;
+        width: root.take ? self.height : row.preferred-width;
+        height: Theme.control;
         border-radius: self.height / 2;
         background: Theme.red;
         opacity: ta.pressed ? 0.7 : 1;
@@ -1149,7 +1156,6 @@ component PlayRecorder inherits HorizontalLayout {
 // Favorites and effects. Opens over the past notes, so the current chord stays visible.
 component SoundPanel inherits Rectangle {
     in property <length> pad;
-    in property <length> size;
     background: Theme.panel;
     // Keeps touches away from what is below.
     TouchArea { }
@@ -1186,14 +1192,13 @@ component SoundPanel inherits Rectangle {
                         icon: t.icon;
                         tone: t.color;
                     }
-                    Text { horizontal-stretch: 1; text: t.title; font-size: root.size * 0.45; font-weight: 700; color: Theme.text; vertical-alignment: center; overflow: elide; }
+                    Text { horizontal-stretch: 1; text: t.title; font-size: 22px; font-weight: 700; color: Theme.text; vertical-alignment: center; overflow: elide; }
                     Text { text: t.subtitle; font-size: 15px; color: t.active ? Theme.text : Theme.dim; vertical-alignment: center; }
                 }
                 ta := TouchArea { clicked => { AppState.select-favorite(i); } }
             }
         }
         Btn {
-            min-height: root.size;
             text: @tr("All sounds");
             icon: Icons.piano;
             has-icon: true;
@@ -1201,9 +1206,9 @@ component SoundPanel inherits Rectangle {
         }
         HorizontalLayout {
             spacing: 12px;
-            TouchSlider { height: root.size; label: @tr("Reverb"); value: AppState.reverb; changed(v) => { AppState.set-reverb(v); } }
-            TouchSlider { height: root.size; label: @tr("Chorus"); value: AppState.chorus; changed(v) => { AppState.set-chorus(v); } }
-            TouchSlider { height: root.size; label: @tr("Click"); value: AppState.metro-volume; changed(v) => { AppState.metro-set-volume(v); } }
+            TouchSlider { label: @tr("Reverb"); value: AppState.reverb; changed(v) => { AppState.set-reverb(v); } }
+            TouchSlider { label: @tr("Chorus"); value: AppState.chorus; changed(v) => { AppState.set-chorus(v); } }
+            TouchSlider { label: @tr("Click"); value: AppState.metro-volume; changed(v) => { AppState.metro-set-volume(v); } }
         }
     }
 }
@@ -1214,7 +1219,6 @@ component PlayPage inherits VerticalLayout {
     // Small screens (1280 x 720).
     in property <bool> compact;
     property <length> pad: root.compact ? 18px : 28px;
-    property <length> size: root.compact ? 48px : 56px;
     property <bool> sounds-open;
     stage := Rectangle {
         vertical-stretch: 1;
@@ -1233,7 +1237,6 @@ component PlayPage inherits VerticalLayout {
             width: score.now-x - 24px;
             height: 100%;
             pad: root.pad;
-            size: root.size;
         }
     }
     Rectangle {
@@ -1280,7 +1283,6 @@ component PlayPage inherits VerticalLayout {
                 alignment: center;
                 TouchSlider {
                     width: root.compact ? 170px : 260px;
-                    height: root.size;
                     label: @tr("Volume");
                     value: AppState.volume;
                     changed(v) => { AppState.set-volume(v); }
@@ -1291,21 +1293,20 @@ component PlayPage inherits VerticalLayout {
                 alignment: center;
                 HorizontalLayout {
                     spacing: 8px;
-                    PadButton { width: root.size; height: root.size; icon: Icons.metronome; has-icon: true; on: AppState.metro-on; clicked => { AppState.metro-toggle(); } }
+                    PadButton { icon: Icons.metronome; has-icon: true; on: AppState.metro-on; clicked => { AppState.metro-toggle(); } }
                     Tempo {
-                        size: root.size;
                         bpm: AppState.metro-bpm;
                         beats: AppState.metro-beats;
                         beat: AppState.metro-beat;
                         changed(d) => { AppState.metro-change-bpm(d); }
                     }
-                    PadButton { height: root.size; text: AppState.metro-meter; clicked => { AppState.metro-cycle-meter(); } }
+                    PadButton { text: AppState.metro-meter; clicked => { AppState.metro-cycle-meter(); } }
                 }
             }
             VerticalLayout {
                 alignment: center;
                 padding-left: root.compact ? 6px : 20px;
-                PlayRecorder { size: root.size; }
+                PlayRecorder { }
             }
         }
     }
@@ -1845,11 +1846,10 @@ component PlayerPage inherits Rectangle {
                 if root.controls && AppState.lesson-kind != 2: HorizontalLayout {
                     spacing: 14px;
                     Text { text: AppState.position-text; color: white; font-size: 13px; vertical-alignment: center; }
-                    // Same look as the sliders, but flat: it must not take space from the video.
                     Rectangle {
                         horizontal-stretch: 1;
-                        height: 28px;
-                        border-radius: 9px;
+                        height: Theme.control;
+                        border-radius: 12px;
                         background: Theme.button;
                         clip: true;
                         Rectangle {
@@ -1936,20 +1936,13 @@ component SoundButton inherits Rectangle {
 
 // ---------------------------------------------------------------- Loop station
 
-component TransportBox inherits Rectangle {
+// Controls of the transport row with a label in front.
+component TransportGroup inherits HorizontalLayout {
     in property <string> label;
-    height: 64px;
-    border-radius: 16px;
-    background: Theme.panel;
-    width: row.preferred-width;
-    row := HorizontalLayout {
-        padding-left: 12px;
-        padding-right: 8px;
-        spacing: 8px;
-        alignment: start;
-        if root.label != "": Text { text: root.label; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: Theme.dim; vertical-alignment: center; }
-        VerticalLayout { alignment: center; HorizontalLayout { spacing: 8px; @children } }
-    }
+    padding-left: 12px;
+    spacing: 8px;
+    if root.label != "": Text { text: root.label; font-size: 11px; font-weight: 700; letter-spacing: 1px; color: Theme.dim; vertical-alignment: center; }
+    @children
 }
 
 // One tile of the track grid.
@@ -2023,7 +2016,7 @@ component LoopTile inherits Rectangle {
                 }
             }
             TouchSlider {
-                height: 38px;
+                height: 40px;
                 border-radius: 11px;
                 background: #0005;
                 fill: #ffffff40;
@@ -2077,7 +2070,7 @@ component LoopTile inherits Rectangle {
             Text { text: AppState.loop-status; color: white; font-size: 13px; font-weight: 700; wrap: word-wrap; horizontal-alignment: center; width: parent.width - 16px; }
         }
         Rectangle {
-            height: 38px;
+            height: 40px;
             border-radius: 11px;
             background: Theme.red;
             Text { text: "✕  " + @tr("Cancel recording"); color: white; font-size: 13px; font-weight: 700; }
@@ -2184,7 +2177,7 @@ component LoopPage inherits Rectangle {
         // Transport
         HorizontalLayout {
             spacing: 12px;
-            height: 64px;
+            height: Theme.control;
             RoundButton {
                 icon: AppState.loop-playing ? Icons.stop : Icons.play;
                 clicked => { AppState.loop-toggle-play(); }
@@ -2195,11 +2188,11 @@ component LoopPage inherits Rectangle {
                 ink: white;
                 clicked => { AppState.loop-record(); }
             }
-            TransportBox {
+            TransportGroup {
                 label: @tr("TEMPO");
                 Tempo { bpm: AppState.loop-bpm; changed(d) => { AppState.loop-change-bpm(d); } }
             }
-            TransportBox {
+            TransportGroup {
                 label: @tr("BARS");
                 SegmentedControl {
                     property <[int]> bars: [1, 2, 4, 8];
@@ -2217,7 +2210,7 @@ component LoopPage inherits Rectangle {
                 font-weight: 700;
                 vertical-alignment: center;
             }
-            TransportBox {
+            TransportGroup {
                 PadButton { icon: Icons.metronome; has-icon: true; on: AppState.loop-metronome; clicked => { AppState.loop-toggle-metronome(); } }
                 PadButton { text: AppState.loop-quantize-text; clicked => { AppState.loop-cycle-quantize(); } }
             }
@@ -2314,12 +2307,12 @@ component LoopPage inherits Rectangle {
         close => { root.drums-open = false; }
         styles := Rectangle {
             property <length> cw: (self.width - 2 * 10px) / 3;
-            height: Math.ceil(AppState.loop-drum-styles.length / 3) * 66px - 10px;
+            height: Math.ceil(AppState.loop-drum-styles.length / 3) * (Theme.control + 10px) - 10px;
             for d[i] in AppState.loop-drum-styles: Rectangle {
                 x: Math.mod(i, 3) * (styles.cw + 10px);
-                y: Math.floor(i / 3) * 66px;
+                y: Math.floor(i / 3) * (Theme.control + 10px);
                 width: styles.cw;
-                height: 56px;
+                height: Theme.control;
                 border-radius: 12px;
                 background: ta.pressed ? Theme.accent : Theme.panel;
                 border-width: 1px;
@@ -2387,9 +2380,9 @@ component LoopsPage inherits VerticalLayout {
                     }
                     Rectangle {
                         x: parent.width - 64px;
-                        width: 50px;
-                        height: 50px;
-                        border-radius: 25px;
+                        width: self.height;
+                        height: Theme.control;
+                        border-radius: self.height / 2;
                         background: #0007;
                         Image { source: live ? Icons.stop : Icons.play; colorize: white; width: 22px; height: 22px; }
                         TouchArea { clicked => { AppState.loop-preview(c.id); } }
@@ -2466,7 +2459,8 @@ component JamSelect inherits Rectangle {
     in property <string> value;
     in property <string> detail;
     callback clicked;
-    border-radius: 16px;
+    height: Theme.control;
+    border-radius: 12px;
     background: Theme.button;
     opacity: ta.pressed ? 0.7 : 1;
     HorizontalLayout {
@@ -2476,11 +2470,11 @@ component JamSelect inherits Rectangle {
         VerticalLayout {
             horizontal-stretch: 1;
             alignment: center;
-            spacing: 2px;
-            Text { text: root.label; font-size: 12px; color: Theme.dim; overflow: elide; }
+            spacing: 0px;
+            Text { text: root.label; font-size: 11px; color: Theme.dim; overflow: elide; }
             HorizontalLayout {
                 spacing: 10px;
-                Text { text: root.value; font-size: 18px; font-weight: 700; color: Theme.text; horizontal-stretch: 0; }
+                Text { text: root.value; font-size: 16px; font-weight: 700; color: Theme.text; horizontal-stretch: 0; }
                 Text { text: root.detail; font-size: 13px; color: Theme.dim; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
             }
         }
@@ -2498,7 +2492,7 @@ component BandPart inherits HorizontalLayout {
     callback toggled;
     callback volume-changed(float);
     spacing: 12px;
-    IconToggle { width: 150px; height: 56px; icon: root.icon; text: root.name; on: root.on; clicked => { root.toggled(); } }
+    IconToggle { width: 150px; icon: root.icon; text: root.name; on: root.on; clicked => { root.toggled(); } }
     TouchSlider {
         horizontal-stretch: 1;
         opacity: root.on ? 1 : 0.4;
@@ -2518,12 +2512,12 @@ component JamPage inherits Rectangle {
         // Transport
         HorizontalLayout {
             spacing: 12px;
-            height: 64px;
+            height: Theme.control;
             RoundButton {
                 icon: AppState.jam-running ? Icons.stop : Icons.play;
                 clicked => { AppState.jam-toggle(); }
             }
-            TransportBox {
+            TransportGroup {
                 label: @tr("TEMPO");
                 Tempo { bpm: AppState.jam-bpm; changed(d) => { AppState.jam-change-bpm(d); } }
             }
@@ -2531,7 +2525,7 @@ component JamPage inherits Rectangle {
         }
         // What the band plays
         selects := Rectangle {
-            height: 66px;
+            height: Theme.control;
             property <length> w: (self.width - 3 * 10px) / 5;
             JamSelect {
                 x: 0;
@@ -2694,12 +2688,12 @@ component JamPage inherits Rectangle {
         choices := Rectangle {
             property <int> columns: kind == 1 ? 4 : 3;
             property <length> cw: (self.width - (self.columns - 1) * 10px) / self.columns;
-            height: Math.ceil(items.length / self.columns) * 72px - 10px;
+            height: Math.ceil(items.length / self.columns) * (Theme.control + 10px) - 10px;
             for t[i] in items: Rectangle {
                 x: Math.mod(i, choices.columns) * (choices.cw + 10px);
-                y: Math.floor(i / choices.columns) * 72px;
+                y: Math.floor(i / choices.columns) * (Theme.control + 10px);
                 width: choices.cw;
-                height: 62px;
+                height: Theme.control;
                 border-radius: 12px;
                 background: t.active ? Theme.accent : pick.pressed ? Theme.line : Theme.panel;
                 border-width: 1px;
@@ -2708,7 +2702,6 @@ component JamPage inherits Rectangle {
                     padding-left: 12px;
                     padding-right: 12px;
                     alignment: center;
-                    spacing: 2px;
                     Text { text: t.title; font-size: 16px; font-weight: 700; color: t.active ? #111 : Theme.text; horizontal-alignment: center; overflow: elide; }
                     if t.subtitle != "": Text { text: t.subtitle; font-size: 12px; color: t.active ? #333 : Theme.dim; horizontal-alignment: center; overflow: elide; }
                 }
@@ -2999,7 +2992,7 @@ component TrainerPage inherits Rectangle {
         TrainerKeyboard { height: 120px; }
         HorizontalLayout {
             spacing: 10px;
-            height: 50px;
+            height: Theme.control;
             Btn { icon: Icons.back; has-icon: true; text: @tr("Levels"); clicked => { AppState.trainer-show-levels(); } }
             Btn { text: @tr("Listen"); icon: Icons.speaker; has-icon: true; clicked => { AppState.trainer-listen(); } }
             Rectangle { horizontal-stretch: 1; }
@@ -3472,7 +3465,7 @@ component ScalesPage inherits Rectangle {
         HorizontalLayout {
             spacing: 12px;
             alignment: end;
-            height: 50px;
+            height: Theme.control;
             Btn { text: AppState.scales-right-hand ? @tr("Left hand") : @tr("Right hand"); clicked => { AppState.scales-set-hand(!AppState.scales-right-hand); } }
             Btn { kind: 1; icon: Icons.reset; has-icon: true; text: @tr("Again"); clicked => { AppState.scales-restart(); } }
         }
@@ -3638,8 +3631,6 @@ component RhythmPage inherits Rectangle {
                     icon: AppState.rhythm-listening ? Icons.stop : Icons.speaker;
                     has-icon: true;
                     text: AppState.rhythm-listening ? @tr("Stop") : @tr("Listen");
-                    font-size: 18px;
-                    min-height: 60px;
                     clicked => { if AppState.rhythm-listening { AppState.rhythm-stop(); } else { AppState.rhythm-listen(); } }
                 }
                 Btn {
@@ -3647,8 +3638,6 @@ component RhythmPage inherits Rectangle {
                     icon: AppState.rhythm-running && !AppState.rhythm-listening ? Icons.stop : Icons.play;
                     has-icon: true;
                     text: AppState.rhythm-running && !AppState.rhythm-listening ? @tr("Stop") : @tr("Start");
-                    font-size: 18px;
-                    min-height: 60px;
                     clicked => { if AppState.rhythm-running && !AppState.rhythm-listening { AppState.rhythm-stop(); } else { AppState.rhythm-start(); } }
                 }
             }
@@ -3669,7 +3658,7 @@ component RhythmPage inherits Rectangle {
         }
         if AppState.rhythm-view == 2: HorizontalLayout {
             spacing: 12px;
-            height: 52px;
+            height: Theme.control;
             Rectangle {
                 horizontal-stretch: 1;
                 border-radius: 12px;
@@ -3706,27 +3695,27 @@ component SettingRow inherits Rectangle {
     }
 }
 
-// Quit and shut down: larger than the other buttons, with an icon.
+// Quit and shut down, in their own colors and with an icon.
 component ExitButton inherits Rectangle {
     in property <string> text;
     in property <image> icon;
     in property <color> foreground: Theme.text;
     callback clicked;
-    height: 60px;
-    border-radius: 14px;
+    height: Theme.control;
+    border-radius: 12px;
     opacity: ta.pressed ? 0.7 : 1.0;
     HorizontalLayout {
-        padding-left: 20px;
-        padding-right: 26px;
-        spacing: 12px;
+        padding-left: 16px;
+        padding-right: 20px;
+        spacing: 10px;
         Image {
             source: root.icon;
             colorize: root.foreground;
-            width: 26px;
-            height: 26px;
+            width: 20px;
+            height: 20px;
             y: (parent.height - self.height) / 2;
         }
-        Text { text: root.text; color: root.foreground; font-size: 17px; font-weight: 600; vertical-alignment: center; }
+        Text { text: root.text; color: root.foreground; font-size: 15px; font-weight: 600; vertical-alignment: center; }
     }
     ta := TouchArea { clicked => { root.clicked(); } }
 }

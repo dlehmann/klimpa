@@ -235,8 +235,9 @@ export component Btn inherits Rectangle {
     in property <length> font-size: 15px;
     in property <length> pad: 18px;
     callback clicked;
+    property <color> foreground: root.kind == 1 ? #111 : root.kind == 2 ? Theme.red : root.kind == 4 ? white : Theme.text;
 
-    min-height: 48px;
+    height: Theme.control;
     min-width: lay.preferred-width;
     border-radius: 12px;
     background: kind == 1 ? Theme.accent : kind == 3 ? #0006 : kind == 4 ? Theme.red : Theme.button;
@@ -252,16 +253,17 @@ export component Btn inherits Rectangle {
         if root.has-icon: Image {
             source: root.icon;
             width: root.font-size * 1.1;
-            colorize: txt.color;
+            colorize: root.foreground;
             y: (parent.height - self.height) / 2;
             height: self.width;
         }
-        txt := Text {
+        // Left out when empty, so that a lone icon is centered.
+        if root.text != "": Text {
             text: root.text;
             vertical-alignment: center;
             font-size: root.font-size;
             font-weight: 600;
-            color: root.kind == 1 ? #111 : root.kind == 2 ? Theme.red : root.kind == 4 ? white : Theme.text;
+            color: root.foreground;
         }
     }
 
@@ -505,8 +507,8 @@ export component TouchSlider inherits Rectangle {
     in property <color> fill: Theme.fill;
     callback changed(float);
     property <length> filled: self.width * clamp(root.value / 100, 0, 1);
-    height: 56px;
-    border-radius: 14px;
+    height: Theme.control;
+    border-radius: 12px;
     background: Theme.bg;
     clip: true;
     if root.value > 0: Rectangle {
@@ -662,26 +664,48 @@ export component TabButton inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// Switch between a few exclusive options, e.g. filters.
+// Switch between a few exclusive options, e.g. filters. The thumb slides to the selected one.
 export component SegmentedControl inherits Rectangle {
     in property <[string]> items;
     in property <int> current;
     // The other options cannot be chosen at the moment.
     in property <bool> locked;
     callback selected(int);
-    height: 48px;
-    width: row.preferred-width;
-    border-radius: 12px;
+    // All options are as wide as the longest one.
+    property <length> cell: max(48px, measure.preferred-width + 36px);
+    // Both ends of the thumb follow the selection at different speeds, so it stretches on the way.
+    property <float> lead: root.current;
+    property <float> trail: root.current;
+    animate lead { duration: 180ms; easing: ease-out; }
+    animate trail { duration: 320ms; easing: ease-out; }
+    height: Theme.control;
+    width: root.cell * root.items.length;
+    border-radius: self.height / 2;
     background: Theme.button;
-    row := HorizontalLayout {
-        padding: 4px;
-        for t[i] in root.items: Rectangle {
-            width: max(48px, label.preferred-width + 32px);
-            border-radius: 9px;
-            background: root.current == i ? Theme.fill : ta.pressed ? #ffffff10 : transparent;
-            label := Text { text: t; font-size: 15px; font-weight: 600; color: root.current == i ? Theme.text : Theme.dim; opacity: root.locked && root.current != i ? 0.4 : 1; }
-            ta := TouchArea { clicked => { root.selected(i); } }
+    Rectangle {
+        visible: false;
+        measure := VerticalLayout {
+            for t in root.items: Text { text: t; font-size: 15px; font-weight: 600; }
         }
+    }
+    if root.current >= 0: Rectangle {
+        x: min(root.lead, root.trail) * root.cell;
+        width: (1 + abs(root.lead - root.trail)) * root.cell;
+        border-radius: self.height / 2;
+        background: Theme.thumb;
+    }
+    for t[i] in root.items: Rectangle {
+        x: i * root.cell;
+        width: root.cell;
+        Text {
+            text: t;
+            font-size: 15px;
+            font-weight: 600;
+            color: root.current == i ? Theme.text : Theme.dim;
+            opacity: root.locked && root.current != i ? 0.4 : ta.pressed ? 0.7 : 1;
+            animate color { duration: 180ms; }
+        }
+        ta := TouchArea { clicked => { root.selected(i); } }
     }
 }
 
@@ -690,7 +714,7 @@ export component ToggleSwitch inherits Rectangle {
     in property <string> text;
     in property <bool> on;
     callback toggled();
-    height: 48px;
+    height: Theme.control;
     width: row.preferred-width;
     row := HorizontalLayout {
         padding-left: 8px;
@@ -724,7 +748,7 @@ export component IconToggle inherits Rectangle {
     in property <string> text;
     callback clicked;
     min-width: lay.preferred-width;
-    height: 48px;
+    height: Theme.control;
     border-radius: 12px;
     background: root.on ? Theme.accent : Theme.button;
     opacity: ta.pressed ? 0.7 : 1;
@@ -978,7 +1002,7 @@ export component TouchField inherits Rectangle {
     callback edited(string);
     callback accepted();
     public function focus-field() { input.focus(); }
-    height: 48px;
+    height: Theme.control;
     border-radius: 12px;
     background: Theme.panel2;
     border-width: input.has-focus ? 2px : 1px;
