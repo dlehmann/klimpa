@@ -77,6 +77,26 @@ pub fn streak(practice: &Practice, today: NaiveDate) -> u32 {
     n
 }
 
+/// Days with enough practice for the streak, oldest first.
+fn active_days(practice: &Practice) -> Vec<NaiveDate> {
+    practice
+        .iter()
+        .filter(|(_, d)| d.secs >= STREAK_MIN_SECS)
+        .filter_map(|(key, _)| key.parse().ok())
+        .collect()
+}
+
+/// Most days in a row with practice, ever.
+pub fn longest_streak(practice: &Practice) -> u32 {
+    let (mut best, mut run, mut last) = (0, 0, None);
+    for day in active_days(practice) {
+        run = if last.is_some_and(|l: NaiveDate| (day - l).num_days() == 1) { run + 1 } else { 1 };
+        best = best.max(run);
+        last = Some(day);
+    }
+    best
+}
+
 /// Measures practice time between flushes into the stored statistics.
 pub struct Tracker {
     last_notes: u64,
@@ -227,6 +247,7 @@ mod tests {
         assert_eq!(streak(&p, date("2026-12-04")), 0);
         assert_eq!(sum(&p, date("2026-12-02"), 3).secs, 450);
         assert_eq!(total(&p).secs, 1050);
+        assert_eq!(longest_streak(&p), 2);
     }
 
     #[test]

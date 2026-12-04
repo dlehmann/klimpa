@@ -10,7 +10,7 @@ use crate::stats::{self, format_duration};
 use crate::trainer::LEVELS;
 use crate::{AppState, Page, StatDay, greeting, library};
 
-/// Days shown, one per white key of an octave.
+/// Days shown.
 const DAYS: u32 = 7;
 /// Practice of at least this many minutes fills the bar of a day.
 const MIN_PEAK: f32 = 15.0;
@@ -111,6 +111,7 @@ impl App {
             s.set_home_peak(peak);
             s.set_home_week(week.into());
         });
+        self.refresh_streak();
     }
 }
 

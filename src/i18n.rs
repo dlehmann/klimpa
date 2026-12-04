@@ -21,6 +21,19 @@ pub fn is_german() -> bool {
     GERMAN.load(Ordering::Relaxed)
 }
 
+/// Formats a number with thousands separators, e.g. "10.000" (German) or "10,000".
+pub fn thousands(n: u32) -> String {
+    let s = n.to_string();
+    let mut out = String::new();
+    for (i, c) in s.chars().enumerate() {
+        if i > 0 && (s.len() - i) % 3 == 0 {
+            out.push(if is_german() { '.' } else { ',' });
+        }
+        out.push(c);
+    }
+    out
+}
+
 /// Formats a byte size, e.g. "1,2 GB" (German) or "1.2 GB".
 pub fn size(bytes: u64) -> String {
     let (value, unit) = if bytes >= 1 << 30 {

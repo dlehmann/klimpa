@@ -3,12 +3,12 @@
 import { ListView } from "std-widgets.slint";
 import { Theme, Icons } from "theme.slint";
 import {
-    Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark, Btn, ProgressBar, Cover, Badge, StarButton,
+    Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, ConfettiPiece, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark, Btn, ProgressBar, Cover, Badge, StarButton,
     TileCard, TileGrid, ChipStrip, TouchSlider, PianoKeyboard, ScoreView, SectionLabel, IconToggle,
     TouchField, TextFocus, ToggleSwitch, SegmentedControl, TabButton,
 } from "widgets.slint";
 
-export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
+export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
 
 export enum Page { home, soundfonts, instruments, play, courses, course, player, settings, jam, looper, stats, loops, trainer, scales, rhythm, recordings }
 
@@ -93,6 +93,8 @@ export global AppState {
     // Minutes that fill the bar of a day.
     in property <float> home-peak: 1;
     in property <string> home-week;
+    in property <string> streak;
+    in property <string> streak-detail;
 
     // Player
     in property <image> frame;
@@ -133,12 +135,38 @@ export global AppState {
     in property <bool> jam-bass;
     in property <bool> jam-drums;
     in property <[float]> jam-volumes: [80, 80, 80];
-    // Statistics: today, week, streak, total (values and a detail line each).
+    // Statistics: today, week, longest streak, total (values and a detail line each).
     in property <[string]> stats-values;
     in property <[string]> stats-details;
+    // Practice time more than in the week before, e.g. "+35 min".
+    in property <string> stats-gain;
     in property <[StatDay]> stats-days;
     in property <float> stats-scale: 30;
-    in property <string> stats-lessons;
+    // Practice chart: 0 = days, 1 = calendar year.
+    in-out property <int> stats-view;
+    in property <string> stats-range;
+    // Scrolled back; changing `stats-return` glides back to today.
+    in property <bool> stats-past;
+    in-out property <int> stats-return;
+    // First visible day, -1 = back to the latest days.
+    callback stats-scrolled(int);
+    in property <string> stats-year;
+    in property <bool> stats-year-prev;
+    in property <bool> stats-year-next;
+    callback stats-step-year(int);
+    // Shade per day (column by column), -1 = still to come, -2 = other year.
+    in property <[int]> stats-cells;
+    in property <[string]> stats-months;
+    in property <string> stats-year-summary;
+    in property <int> stats-today-cell: -1;
+    // Tooltip of a day, -1 = closed.
+    in property <int> stats-tip-cell: -1;
+    in property <string> stats-tip-title;
+    in property <[StatLine]> stats-tip-lines;
+    callback stats-pick(int);
+    // The same day in the bar chart.
+    in property <int> stats-tip-day: -1;
+    callback stats-pick-day(int);
     in property <string> stats-play-total;
     in property <string> stats-video-total;
     in property <int> jam-bpm;
@@ -741,65 +769,130 @@ component HomeExercise inherits Rectangle {
     ta := TouchArea { clicked => { root.clicked(); } }
 }
 
-// The last seven days as an octave: each white key fills with the minutes of its day.
-// Opens the statistics.
+// Entry of a chart legend.
+component LegendItem inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> tone;
+    spacing: 6px;
+    Rectangle {
+        width: 11px;
+        height: 11px;
+        y: (parent.height - self.height) / 2;
+        border-radius: 3px;
+        background: root.tone;
+    }
+    Text { text: root.text; color: Theme.dim; font-size: 13px; vertical-alignment: center; }
+}
+
+// The last seven days, one bar per day. Opens the statistics.
 component HomeWeek inherits Rectangle {
+    border-radius: HomeSize.radius;
+    background: Theme.panel;
     VerticalLayout {
-        spacing: HomeSize.pad;
+        padding: 18px;
+        spacing: HomeSize.pad * 0.6;
         VerticalLayout {
             vertical-stretch: 0;
-            Text { text: AppState.home-week; color: Theme.text; font-size: HomeSize.title * 1.35; font-weight: 800; overflow: elide; }
-            Text { text: @tr("in the last 7 days"); color: Theme.dim; font-size: HomeSize.text; overflow: elide; }
+            spacing: 4px;
+            // Same heading as the tile with the streak below.
+            Text { text: @tr("LAST 7 DAYS"); color: Theme.dim; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+            Text { text: AppState.home-week; color: Theme.text; font-size: 30px; font-weight: 800; overflow: elide; }
         }
-        octave := Rectangle {
+        days := Rectangle {
             vertical-stretch: 1;
-            property <length> key: (self.width + 3px) / 7;
-            // Bars stay below the black keys and are at least as high as the name of the day.
-            property <length> label: HomeSize.text * 2.2;
-            property <length> bar: self.height * 0.38;
+            // The bars fill the height, but do not get too thick on large screens.
+            property <length> pitch: min(self.height / 7, HomeSize.text * 6.5);
+            property <length> bar: self.pitch - 8px;
+            property <length> bar-x: HomeSize.text * 4;
+            // Room for the minutes behind the longest bar.
+            property <length> bar-max: self.width - self.bar-x - HomeSize.text * 2.6;
             for d[i] in AppState.home-days: Rectangle {
                 property <bool> practiced: d.minutes >= 1;
-                x: i * octave.key;
-                width: octave.key - 3px;
-                background: ta.pressed ? #2f374c : #262d3f;
-                border-bottom-left-radius: 8px;
-                border-bottom-right-radius: 8px;
-                bar := Rectangle {
-                    y: parent.height - self.height;
-                    height: parent.practiced ? octave.label + (octave.bar - octave.label) * min(1, d.minutes / AppState.home-peak) : 0px;
-                    background: d.today ? Theme.accent : #a8661a;
-                    border-bottom-left-radius: 8px;
-                    border-bottom-right-radius: 8px;
-                }
-                if self.practiced: Text {
-                    y: bar.y - self.height - 4px;
-                    text: Math.floor(d.minutes);
-                    color: Theme.text;
+                y: (days.height - 7 * days.pitch) / 2 + i * days.pitch;
+                height: days.pitch;
+                Text {
+                    x: 0;
+                    text: d.today ? @tr("Today") : d.label;
+                    color: d.today ? Theme.text : Theme.dim;
                     font-size: HomeSize.text;
-                    font-weight: 700;
+                    font-weight: d.today ? 800 : 600;
+                }
+                // Playing part (left) and lesson part (right), as in the statistics.
+                bar := Rectangle {
+                    // Whole pixels, so that the parts meet in a sharp line.
+                    property <length> video: round(self.width * min(1, d.video-minutes / max(1, d.minutes)) / 1px) * 1px;
+                    x: days.bar-x;
+                    width: parent.practiced ? max(6px, round(days.bar-max * min(1, d.minutes / AppState.home-peak) / 1px) * 1px) : 0px;
+                    height: days.bar;
+                    Rectangle {
+                        x: 0;
+                        width: parent.width - parent.video;
+                        border-top-left-radius: 6px;
+                        border-bottom-left-radius: 6px;
+                        border-top-right-radius: parent.video > 0px ? 0px : 6px;
+                        border-bottom-right-radius: self.border-top-right-radius;
+                        background: Theme.accent;
+                    }
+                    Rectangle {
+                        x: parent.width - self.width;
+                        width: parent.video;
+                        border-top-right-radius: 6px;
+                        border-bottom-right-radius: 6px;
+                        border-top-left-radius: self.width < parent.width ? 0px : 6px;
+                        border-bottom-left-radius: self.border-top-left-radius;
+                        background: Theme.accent2;
+                    }
                 }
                 Text {
-                    y: parent.height - octave.label;
-                    height: octave.label;
-                    text: d.label;
-                    color: !d.today ? white : parent.practiced ? #16110a : Theme.accent;
+                    x: days.bar-x + (parent.practiced ? bar.width + HomeSize.text * 0.6 : 0px);
+                    text: Math.floor(d.minutes);
+                    color: parent.practiced ? Theme.text : Theme.dim;
                     font-size: HomeSize.text;
-                    font-weight: 700;
-                    vertical-alignment: center;
+                    font-weight: parent.practiced ? 700 : 500;
                 }
             }
-            for i in [1, 2, 4, 5, 6]: Rectangle {
-                x: i * octave.key - 1.5px - self.width / 2;
-                y: 0;
-                width: octave.key * 0.6;
-                height: octave.height * 0.54;
-                background: Theme.bg;
-                border-bottom-left-radius: 6px;
-                border-bottom-right-radius: 6px;
-            }
+        }
+        HorizontalLayout {
+            vertical-stretch: 0;
+            alignment: start;
+            spacing: 18px;
+            LegendItem { text: @tr("Played"); tone: Theme.accent; }
+            LegendItem { text: @tr("Lessons watched"); tone: Theme.accent2; }
         }
     }
+    Rectangle { border-radius: root.border-radius; background: ta.pressed ? #ffffff14 : transparent; }
     ta := TouchArea { clicked => { AppState.navigate(Page.stats); } }
+}
+
+// A number with a caption and a detail line.
+component StatCard inherits Rectangle {
+    in property <string> caption;
+    in property <string> value;
+    in property <string> detail;
+    // Highlighted in front of the detail.
+    in property <string> gain;
+    in property <color> tone: Theme.accent;
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 18px;
+        spacing: 4px;
+        Text { text: root.caption; color: Theme.dim; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
+        Text { text: root.value; color: root.tone; font-size: 30px; font-weight: 800; }
+        HorizontalLayout {
+            spacing: 4px;
+            if root.gain != "": Text { text: root.gain; color: Theme.ok; font-size: 13px; font-weight: 700; horizontal-stretch: 0; }
+            Text { text: root.detail; color: Theme.dim; font-size: 13px; overflow: elide; horizontal-stretch: 1; }
+        }
+    }
+}
+
+// Days in a row with practice (home page and statistics).
+component StreakCard inherits StatCard {
+    caption: @tr("CURRENT STREAK");
+    value: AppState.streak;
+    detail: AppState.streak-detail;
+    tone: Theme.ok;
 }
 
 component HomePage inherits Rectangle {
@@ -808,9 +901,10 @@ component HomePage inherits Rectangle {
     property <length> pad-y: root.compact ? 24px : 52px;
     property <length> top: greeting.y + greeting.height + root.pad-y * 0.8;
     property <length> row-height: self.height - root.top - root.pad-y;
-    property <length> week: root.compact ? 278px : 376px;
+    property <length> week: root.compact ? 294px : 400px;
+    property <length> streak-height: 118px;
     // The lesson is twice as wide as the exercises.
-    property <length> unit: (self.width - 2 * root.pad-x - root.week - 3 * HomeSize.gap) / 3;
+    property <length> unit: (self.width - 2 * root.pad-x - root.week - 2 * HomeSize.gap) / 3;
     property <length> exercise-height: (root.row-height - HomeSize.gap) / 2;
 
     init => { HomeSize.compact = root.compact; }
@@ -860,7 +954,15 @@ component HomePage inherits Rectangle {
         x: root.width - root.pad-x - root.week;
         y: root.top;
         width: root.week;
-        height: root.row-height;
+        height: root.row-height - HomeSize.gap - root.streak-height;
+    }
+    StreakCard {
+        border-radius: HomeSize.radius;
+        x: root.width - root.pad-x - root.week;
+        y: root.top + root.row-height - root.streak-height;
+        width: root.week;
+        height: root.streak-height;
+        TouchArea { clicked => { AppState.navigate(Page.stats); } }
     }
 }
 
@@ -3812,128 +3914,311 @@ component SettingsPage inherits Rectangle {
 
 // ---------------------------------------------------------------- Statistics
 
-component StatCard inherits Rectangle {
-    in property <string> caption;
-    in property <string> value;
-    in property <string> detail;
-    in property <color> tone: Theme.accent;
-    border-radius: Theme.radius;
-    background: Theme.panel;
-    VerticalLayout {
-        padding: 18px;
+component ChevronButton inherits Rectangle {
+    in property <image> icon;
+    in property <bool> enabled: true;
+    callback clicked;
+    width: 48px;
+    height: Theme.control;
+    border-radius: 12px;
+    background: ta.pressed ? #ffffff10 : transparent;
+    Image { source: root.icon; colorize: Theme.text; width: 24px; height: 24px; opacity: root.enabled ? 1 : 0.2; }
+    ta := TouchArea { enabled: root.enabled; clicked => { root.clicked(); } }
+}
+
+// Details of the day picked in the practice chart.
+component DayTip inherits Rectangle {
+    width: 270px;
+    height: tip.preferred-height;
+    border-radius: 12px;
+    background: Theme.text;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: #000a;
+    TouchArea { }
+    tip := VerticalLayout {
+        padding: 14px;
+        padding-top: 4px;
         spacing: 4px;
-        Text { text: root.caption; color: Theme.dim; font-size: 13px; font-weight: 700; letter-spacing: 1px; }
-        Text { text: root.value; color: root.tone; font-size: 30px; font-weight: 800; }
-        Text { text: root.detail; color: Theme.dim; font-size: 13px; overflow: elide; }
+        HorizontalLayout {
+            height: 40px;
+            Text { text: AppState.stats-tip-title; color: Theme.bg; font-size: 15px; font-weight: 700; vertical-alignment: center; overflow: elide; horizontal-stretch: 1; }
+            Rectangle { width: 30px; }
+        }
+        for l in AppState.stats-tip-lines: HorizontalLayout {
+            Text { text: l.label; color: Theme.bg; font-size: 14px; horizontal-stretch: 1; }
+            Text { text: l.value; color: Theme.bg; font-size: 14px; font-weight: 700; }
+        }
+    }
+    Rectangle {
+        x: parent.width - self.width;
+        y: 0;
+        width: 48px;
+        height: 48px;
+        Image { source: Icons.close; colorize: Theme.bg; width: 20px; height: 20px; opacity: close.pressed ? 0.5 : 1; }
+        close := TouchArea { clicked => { AppState.stats-pick(-1); } }
     }
 }
 
-component StatsPage inherits VerticalLayout {
-    padding: 26px;
-    padding-left: 32px;
-    padding-right: 32px;
+// One bar per day since the first practice; drag or flick it sideways,
+// tap a day for its details.
+component DaysChart inherits Rectangle {
+    property <length> bar-area: floor((self.height - 70px) / 1px) * 1px;
+    property <int> count: AppState.stats-days.length;
+    property <length> day: flick.width / 14;
+    // The scale follows the visible days.
+    property <float> scale: AppState.stats-scale;
+    animate scale { duration: 250ms; easing: ease-out; }
+    property <int> first-visible: Math.max(0, Math.round(-flick.content-x / max(1px, root.day)));
+    changed first-visible => { AppState.stats-scrolled(root.first-visible); }
+    property <bool> returning;
+    property <int> return: AppState.stats-return;
+    changed return => {
+        root.returning = true;
+        flick.content-x = flick.width - flick.content-width;
+        root.returning = false;
+    }
+    // First day that is at least partly visible.
+    property <int> first: Math.floor(-flick.content-x / max(1px, root.day));
+
+    // Guide lines at half and full scale.
+    for f in [0.5, 1.0]: Rectangle {
+        y: root.bar-area * (1 - f);
+        height: 1px;
+        background: Theme.line;
+    }
+    for f in [0.5, 1.0]: Text {
+        x: 0;
+        y: root.bar-area * (1 - f) + 2px;
+        text: Math.round(AppState.stats-scale * f) + " min";
+        color: Theme.dim;
+        font-size: 11px;
+    }
+    flick := Flickable {
+        x: 52px;
+        width: root.width - self.x;
+        height: root.height;
+        content-width: root.count * root.day;
+        content-height: self.height;
+        // Starts at today.
+        content-x: self.width - self.content-width;
+        // Only for the way back to today, not for dragging.
+        animate content-x { duration: root.returning ? 500ms : 0ms; easing: ease-in-out; }
+        // Only the visible days exist as elements.
+        for slot in 16: Rectangle {
+            property <int> index: root.first + slot;
+            property <StatDay> d: AppState.stats-days[self.index];
+            // Whole pixels, so that the parts meet in a sharp line.
+            property <length> total: round(root.bar-area * min(self.d.minutes / root.scale, 1) / 1px) * 1px;
+            property <length> video: min(self.total, round(root.bar-area * min(self.d.video-minutes / root.scale, 1) / 1px) * 1px);
+            visible: self.index >= 0 && self.index < root.count;
+            x: self.index * root.day + 5px;
+            y: 0;
+            width: root.day - 10px;
+            height: root.height;
+            Rectangle {
+                height: root.bar-area + 40px;
+                y: 0;
+                border-radius: 6px;
+                background: index == AppState.stats-tip-day ? #ffffff10 : transparent;
+            }
+            TouchArea { clicked => { AppState.stats-pick-day(index); } }
+            // Playing part (bottom) and lesson part (top).
+            Rectangle {
+                y: root.bar-area - self.height;
+                height: parent.total - parent.video;
+                border-bottom-left-radius: 6px;
+                border-bottom-right-radius: 6px;
+                border-top-left-radius: parent.video > 0px ? 0px : 6px;
+                border-top-right-radius: self.border-top-left-radius;
+                background: Theme.accent;
+            }
+            Rectangle {
+                y: root.bar-area - parent.total;
+                height: parent.video;
+                border-top-left-radius: 6px;
+                border-top-right-radius: 6px;
+                border-bottom-left-radius: self.height < parent.total ? 0px : 6px;
+                border-bottom-right-radius: self.border-bottom-left-radius;
+                background: Theme.accent2;
+            }
+            if self.d.minutes >= 1: Text {
+                y: root.bar-area - parent.total - 19px;
+                text: Math.floor(d.minutes);
+                color: Theme.text;
+                font-size: 12px;
+                font-weight: 600;
+            }
+            Text {
+                y: root.bar-area + 6px;
+                text: d.today ? @tr("Today") : d.label;
+                color: d.today ? Theme.text : Theme.dim;
+                font-size: 13px;
+                font-weight: d.today ? 800 : 600;
+            }
+            Text { y: root.bar-area + 23px; text: d.date; color: Theme.dim; font-size: 10px; }
+        }
+    }
+    HorizontalLayout {
+        x: root.width - self.width;
+        y: root.height - self.height;
+        width: self.preferred-width;
+        height: 18px;
+        spacing: 18px;
+        LegendItem { text: @tr("Played"); tone: Theme.accent; }
+        LegendItem { text: @tr("Lessons watched"); tone: Theme.accent2; }
+    }
+    if AppState.stats-tip-day >= 0: DayTip {
+        // Moves along with its day and disappears when that is scrolled away.
+        property <length> day-x: flick.x + flick.content-x + AppState.stats-tip-day * root.day;
+        visible: self.day-x > flick.x - root.day / 2 && self.day-x < root.width - root.day / 2;
+        x: self.day-x > root.width / 2 ? self.day-x - self.width - 4px : self.day-x + root.day + 4px;
+        y: max(0px, (root.bar-area - self.height) / 2);
+    }
+}
+
+// A calendar year: one column per week, one cell per day. Tap a day for its details.
+component YearChart inherits Rectangle {
+    property <[color]> shades: [#232a3b, #5c421c, #966617, #d08c1c, #ffc14d];
+    property <length> left: 32px;
+    property <length> pitch: min((self.width - self.left) / max(1, AppState.stats-months.length), (self.height - 58px) / 7);
+    property <length> top: 22px + (self.height - 58px - 7 * self.pitch) / 2;
+    property <length> cell: self.pitch * 0.82;
+
+    for name[i] in AppState.stats-months: Text {
+        x: root.left + i * root.pitch;
+        y: root.top - 20px;
+        text: name;
+        color: Theme.dim;
+        font-size: 12px;
+    }
+    for name[i] in [@tr("Mo"), "", @tr("We"), "", @tr("Fr"), "", @tr("Su")]: Text {
+        x: 0;
+        y: root.top + i * root.pitch + (root.cell - self.height) / 2;
+        text: name;
+        color: Theme.dim;
+        font-size: 12px;
+    }
+    for level[i] in AppState.stats-cells: Rectangle {
+        x: root.left + floor(i / 7) * root.pitch;
+        y: root.top + mod(i, 7) * root.pitch;
+        width: root.cell;
+        height: root.cell;
+        border-radius: 3px;
+        visible: level > -2;
+        opacity: level == -1 ? 0.4 : 1;
+        background: root.shades[max(0, level)];
+        border-width: i == AppState.stats-tip-cell || i == AppState.stats-today-cell ? 2px : 0;
+        border-color: i == AppState.stats-tip-cell ? white : Theme.accent;
+    }
+    TouchArea {
+        clicked => {
+            // A tap next to the days closes the tooltip.
+            if self.mouse-x < root.left || self.mouse-y < root.top || self.mouse-y >= root.top + 7 * root.pitch {
+                AppState.stats-pick(-1);
+            } else {
+                AppState.stats-pick(floor((self.mouse-x - root.left) / root.pitch) * 7 + floor((self.mouse-y - root.top) / root.pitch));
+            }
+        }
+    }
+    Text {
+        x: 0;
+        y: root.height - 20px;
+        text: AppState.stats-year-summary;
+        color: Theme.text;
+        font-size: 14px;
+    }
+    HorizontalLayout {
+        x: root.width - self.width;
+        y: root.height - 20px;
+        width: self.preferred-width;
+        height: 18px;
+        spacing: 16px;
+        LegendItem { text: @tr("none"); tone: root.shades[0]; }
+        LegendItem { text: @tr("under 10"); tone: root.shades[1]; }
+        LegendItem { text: @tr("from 10"); tone: root.shades[2]; }
+        LegendItem { text: @tr("from 20"); tone: root.shades[3]; }
+        LegendItem { text: @tr("from 40 min"); tone: root.shades[4]; }
+    }
+    if AppState.stats-tip-cell >= 0: DayTip {
+        property <length> cell-x: root.left + floor(AppState.stats-tip-cell / 7) * root.pitch;
+        property <length> cell-y: root.top + mod(AppState.stats-tip-cell, 7) * root.pitch;
+        // Beside the day, on the side with more room.
+        x: self.cell-x > root.width / 2 ? self.cell-x - self.width - 8px : self.cell-x + root.pitch + 6px;
+        y: clamp(self.cell-y + root.cell / 2 - self.height / 2, 0px, max(0px, root.height - self.height));
+    }
+}
+
+component PracticeChart inherits Rectangle {
+    border-radius: Theme.radius;
+    background: Theme.panel;
+    VerticalLayout {
+        padding: 20px;
+        padding-top: 12px;
+        padding-bottom: 14px;
+        spacing: 8px;
+        HorizontalLayout {
+            height: 48px;
+            spacing: 4px;
+            SectionLabel {
+                text: @tr("PRACTICE TIME") + (AppState.stats-view == 0 ? " · " + AppState.stats-range : "");
+                vertical-alignment: center;
+                horizontal-stretch: 1;
+            }
+            if AppState.stats-view == 1: ChevronButton { icon: Icons.chevron-left; enabled: AppState.stats-year-prev; clicked => { AppState.stats-step-year(-1); } }
+            if AppState.stats-view == 1: Text { text: AppState.stats-year; color: Theme.text; font-size: 16px; font-weight: 700; vertical-alignment: center; }
+            if AppState.stats-view == 1: ChevronButton { icon: Icons.chevron-right; enabled: AppState.stats-year-next; clicked => { AppState.stats-step-year(1); } }
+            if AppState.stats-view == 0 && AppState.stats-past: Rectangle {
+                width: back.preferred-width;
+                border-radius: 12px;
+                background: Theme.button;
+                opacity: back-ta.pressed ? 0.7 : 1;
+                back := HorizontalLayout {
+                    padding-left: 18px;
+                    padding-right: 14px;
+                    spacing: 6px;
+                    Text { text: @tr("Today"); color: Theme.text; font-size: 15px; font-weight: 600; vertical-alignment: center; }
+                    Image { source: Icons.chevron-right; colorize: Theme.text; width: 18px; }
+                }
+                back-ta := TouchArea { clicked => { AppState.stats-return += 1; } }
+            }
+            Rectangle { width: 12px; }
+            SegmentedControl {
+                items: [@tr("Days"), @tr("Year")];
+                current: AppState.stats-view;
+                selected(i) => { AppState.stats-view = i; AppState.stats-scrolled(-1); }
+            }
+        }
+        if AppState.stats-view == 0: DaysChart { vertical-stretch: 1; }
+        if AppState.stats-view == 1: YearChart { vertical-stretch: 1; }
+    }
+}
+
+component PracticeStats inherits VerticalLayout {
     spacing: 16px;
     HorizontalLayout {
         spacing: 16px;
         height: 118px;
-        StatCard { caption: @tr("TODAY"); value: AppState.stats-values[0]; detail: AppState.stats-details[0]; }
-        StatCard { caption: @tr("LAST 7 DAYS"); value: AppState.stats-values[1]; detail: AppState.stats-details[1]; tone: Theme.text; }
-        StatCard { caption: @tr("STREAK"); value: AppState.stats-values[2]; detail: AppState.stats-details[2]; tone: Theme.ok; }
-        StatCard { caption: @tr("TOTAL"); value: AppState.stats-values[3]; detail: AppState.stats-details[3]; tone: Theme.text; }
+        StatCard { caption: @tr("TODAY"); value: AppState.stats-values[0]; detail: AppState.stats-details[0]; tone: Theme.text; }
+        StatCard { caption: @tr("LAST 7 DAYS"); value: AppState.stats-values[1]; gain: AppState.stats-gain; detail: AppState.stats-details[1]; tone: Theme.text; }
+        StreakCard { }
+        StatCard { caption: @tr("LONGEST STREAK"); value: AppState.stats-values[2]; detail: AppState.stats-details[2]; tone: Theme.ok; }
     }
-    Rectangle {
-        vertical-stretch: 1;
-        border-radius: Theme.radius;
-        background: Theme.panel;
-        VerticalLayout {
-            padding: 20px;
-            spacing: 12px;
-            HorizontalLayout {
-                spacing: 18px;
-                SectionLabel { text: @tr("PRACTICE TIME · LAST 14 DAYS"); horizontal-stretch: 1; }
-                HorizontalLayout {
-                    spacing: 6px;
-                    horizontal-stretch: 0;
-                    Rectangle { width: 10px; height: 10px; y: (parent.height - 10px) / 2; border-radius: 3px; background: Theme.accent; }
-                    Text { text: @tr("Playing"); color: Theme.dim; font-size: 13px; vertical-alignment: center; }
-                }
-                HorizontalLayout {
-                    spacing: 6px;
-                    horizontal-stretch: 0;
-                    Rectangle { width: 10px; height: 10px; y: (parent.height - 10px) / 2; border-radius: 3px; background: Theme.accent2; }
-                    Text { text: @tr("Watching lessons"); color: Theme.dim; font-size: 13px; vertical-alignment: center; }
-                }
-            }
-            chart := Rectangle {
-                vertical-stretch: 1;
-                property <length> bar-area: self.height - 40px;
-                // Guide lines at half and full scale.
-                for f in [0.5, 1.0]: Rectangle {
-                    y: chart.bar-area * (1 - f);
-                    height: 1px;
-                    background: Theme.line;
-                }
-                for f in [0.5, 1.0]: Text {
-                    x: 0;
-                    y: chart.bar-area * (1 - f) + 2px;
-                    text: Math.round(AppState.stats-scale * f) + " min";
-                    color: Theme.dim;
-                    font-size: 11px;
-                }
-                HorizontalLayout {
-                    padding-left: 48px;
-                    spacing: 10px;
-                    for d in AppState.stats-days: Rectangle {
-                        horizontal-stretch: 1;
-                        property <length> total: chart.bar-area * min(d.minutes / AppState.stats-scale, 1);
-                        property <length> video: chart.bar-area * min(d.video-minutes / AppState.stats-scale, 1);
-                        // Playing part (bottom) and lesson part (top).
-                        Rectangle {
-                            y: chart.bar-area - parent.total;
-                            height: parent.total;
-                            border-radius: 6px;
-                            background: Theme.accent;
-                        }
-                        Rectangle {
-                            y: chart.bar-area - parent.total;
-                            height: parent.video;
-                            border-radius: 6px;
-                            background: Theme.accent2;
-                        }
-                        if d.minutes >= 1: Text {
-                            y: chart.bar-area - parent.total - 18px;
-                            text: Math.round(d.minutes);
-                            color: Theme.dim;
-                            font-size: 11px;
-                            horizontal-alignment: center;
-                        }
-                        Text {
-                            y: chart.bar-area + 6px;
-                            text: d.label;
-                            color: d.today ? Theme.accent : Theme.text;
-                            font-size: 13px;
-                            font-weight: d.today ? 800 : 400;
-                            horizontal-alignment: center;
-                        }
-                        Text {
-                            y: chart.bar-area + 22px;
-                            text: d.date;
-                            color: Theme.dim;
-                            font-size: 10px;
-                            horizontal-alignment: center;
-                        }
-                    }
-                }
-            }
-        }
-    }
+    PracticeChart { vertical-stretch: 1; }
     HorizontalLayout {
         spacing: 16px;
         height: 112px;
         StatCard { caption: @tr("PLAYED IN TOTAL"); value: AppState.stats-play-total; detail: @tr("time with notes being played"); tone: Theme.accent; }
         StatCard { caption: @tr("LESSONS WATCHED"); value: AppState.stats-video-total; detail: @tr("time with a lesson video running"); tone: Theme.accent2; }
-        StatCard { caption: @tr("LESSONS COMPLETED"); value: AppState.stats-lessons; detail: @tr("in all courses"); tone: Theme.ok; }
+        StatCard { caption: @tr("TOTAL"); value: AppState.stats-values[3]; detail: AppState.stats-details[3]; tone: Theme.text; }
     }
+}
+
+component StatsPage inherits VerticalLayout {
+    padding: 20px;
+    padding-left: 32px;
+    padding-right: 32px;
+    spacing: 14px;
+    PracticeStats { vertical-stretch: 1; }
 }
 
 // ---------------------------------------------------------------- Recordings
@@ -4162,7 +4447,9 @@ export component AppWindow inherits Window {
                 horizontal-stretch: 1;
                 handle-swipe-right: true;
                 // The play view has a playable keyboard: sliding over it must not navigate.
-                enabled: root.p != Page.play && root.p != Page.jam && root.p != Page.looper && root.p != Page.trainer && root.p != Page.scales && root.p != Page.rhythm;
+                enabled: root.p != Page.play && root.p != Page.jam && root.p != Page.looper && root.p != Page.trainer && root.p != Page.scales && root.p != Page.rhythm
+                    // The practice chart is dragged sideways.
+                    && root.p != Page.stats;
                 swiped => {
                     if self.current-position.x - self.pressed-position.x > 120px {
                         AppState.go-back();

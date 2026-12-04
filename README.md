@@ -20,8 +20,8 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 ## Features
 
 - **Home** (shown on start, or tap the Klimpa logo): a greeting that fits the time of day,
-  the lesson, chord level and scale to continue with, and the practice time of the last
-  seven days.
+  the lesson, chord level and scale to continue with, the practice time of the last
+  seven days and the current streak.
 - **Play**: pick a SoundFont and an instrument (picture tiles), favorites (shown above the SoundFonts, the star removes one), live display of the
   played notes on a keyboard, chord detection, volume/reverb/chorus. A grand staff writes
   down what you play: the current chord in big letters, the previous ones with their names
@@ -77,8 +77,10 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
   with how to count it. Listen to it first (hand claps), then play it on any key with the
   metronome after a one-bar count-in (optionally Klimpa taps along). Every note is judged:
   hits, average deviation, whether you tend to rush or drag, and stars.
-- **Statistics**: practice time per day (playing and watching lessons), streak, totals,
-  played notes and completed lessons; can be reset in *Settings*.
+- **Statistics**: practice time per day (playing and watching lessons), comparison with the
+  week before, current and longest streak, totals and played notes; can be reset in *Settings*.
+  Drag or flick the daily bars to go back in time, or switch to a calendar year. Tap a day for
+  its details.
 - **Settings**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
   the device down.
 - The on-screen keyboard plays several notes at once and you can slide over the keys

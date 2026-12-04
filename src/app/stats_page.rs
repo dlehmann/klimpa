@@ -1,20 +1,19 @@
 //! Statistics page: practice time per day, streak, notes and lessons.
 
-use std::sync::atomic::Ordering;
+use std::cmp::Ordering;
+use std::sync::atomic;
 use std::time::{Duration, Instant};
 
 use chrono::{Datelike, Days, Local, NaiveDate};
 use slint::SharedString;
 
 use super::{App, model};
-use crate::i18n::tr;
+use crate::i18n::{thousands, tr};
 use crate::stats::{self, Practice, Tracker, format_duration, format_streak};
 use crate::{Page, StatDay};
 
 /// How often measured practice time is written into the statistics.
 const FLUSH_INTERVAL: Duration = Duration::from_secs(30);
-/// Days shown in the chart.
-const CHART_DAYS: u32 = 14;
 
 /// One day of the practice charts.
 pub(super) fn stat_day(practice: &Practice, day: NaiveDate, today: NaiveDate, german: bool) -> StatDay {
@@ -27,6 +26,18 @@ pub(super) fn stat_day(practice: &Practice, day: NaiveDate, today: NaiveDate, ge
         // Part of the bar spent with lesson videos (the rest is free playing).
         video_minutes: (s.secs.saturating_sub(s.play_secs).min(s.video_secs)) as f32 / 60.0,
         today: day == today,
+    }
+}
+
+/// Practice time compared to the week before: a highlighted gain and the text after it.
+fn compare_weeks(week: u32, before: u32, german: bool) -> (String, String) {
+    let (week, before) = (week / 60, before / 60);
+    let diff = format_duration(week.abs_diff(before) * 60, german);
+    let than = if german { "zur Vorwoche" } else { "on the week before" };
+    match week.cmp(&before) {
+        Ordering::Greater => (format!("+{diff}"), than.to_string()),
+        Ordering::Less => (String::new(), format!("−{diff} {than}")),
+        Ordering::Equal => (String::new(), if german { "wie in der Vorwoche" } else { "same as the week before" }.to_string()),
     }
 }
 
@@ -44,7 +55,7 @@ impl StatsSession {
 
 impl App {
     fn notes_total(&self) -> u64 {
-        self.midi.as_ref().map_or(0, |m| m.notes.load(Ordering::Relaxed))
+        self.midi.as_ref().map_or(0, |m| m.notes.load(atomic::Ordering::Relaxed))
     }
 
     /// Called from the UI timer: measures practice time.
@@ -74,68 +85,82 @@ impl App {
     pub(super) fn reset_stats(&mut self) {
         self.stats.tracker.reset();
         self.store.state.practice.clear();
+        self.chart_opened();
         self.store.save();
         self.refresh_stats();
         self.show_message(tr("Statistics reset", "Statistik zurückgesetzt"));
     }
 
+    /// The tile with the current streak.
+    pub(super) fn refresh_streak(&self) {
+        let p = &self.store.state.practice;
+        let today = Local::now().date_naive();
+        let streak = format_streak(stats::streak(p, today), crate::i18n::is_german());
+        let detail = if stats::get(p, today).secs >= 60 {
+            tr("today included", "inklusive heute")
+        } else {
+            tr("play today to continue", "heute spielen, um weiterzumachen")
+        };
+        self.with_state(|s| {
+            s.set_streak(streak.into());
+            s.set_streak_detail(detail.into());
+        });
+    }
+
     pub(super) fn refresh_stats(&mut self) {
         self.flush_stats();
+        self.refresh_chart();
+        self.refresh_streak();
         let german = crate::i18n::is_german();
         let p = &self.store.state.practice;
         let today = Local::now().date_naive();
         let day = stats::get(p, today);
         let week = stats::sum(p, today, 7);
+        let before = stats::sum(p, today - Days::new(7), 7);
         let all = stats::total(p);
         let streak = stats::streak(p, today);
+        let longest = stats::longest_streak(p);
 
-        let days: Vec<StatDay> = (0..CHART_DAYS)
-            .rev()
-            .filter_map(|i| today.checked_sub_days(Days::new(i as u64)))
-            .map(|d| stat_day(p, d, today, german))
-            .collect();
-        let max = days.iter().map(|d| d.minutes).fold(0.0f32, f32::max);
-        // Round the scale up to whole 15 minutes (at least 30).
-        let scale = ((max / 15.0).ceil() * 15.0).max(30.0);
-
-        let lesson_count: usize = self.lib.courses.iter().map(|c| c.lessons.len()).sum();
-        let done_count: usize = (0..self.lib.courses.len()).map(|i| self.course_progress(i).1).sum();
-
-        let notes = |n: u32| {
-            let s = n.to_string();
-            // Thousands separator.
-            let mut out = String::new();
-            for (i, c) in s.chars().enumerate() {
-                if i > 0 && (s.len() - i) % 3 == 0 {
-                    out.push(if german { '.' } else { ',' });
-                }
-                out.push(c);
-            }
-            out
-        };
+        let (gain, comparison) = compare_weeks(week.secs, before.secs, german);
         let values = [
             format_duration(day.secs, german),
             format_duration(week.secs, german),
-            format_streak(streak, german),
+            format_streak(longest, german),
             format_duration(all.secs, german),
         ];
         let details = [
-            format!("{} {}", notes(day.notes), tr("notes", "Töne")),
-            format!("{} {}", format_duration(week.play_secs, german), tr("playing", "gespielt")),
-            if stats::get(p, today).secs >= 60 { tr("today included", "heute schon dabei") } else { tr("play today to continue", "heute spielen, um weiterzumachen") },
-            format!("{} {}", notes(all.notes), tr("notes", "Töne")),
+            format!(
+                "{} {} · {} {}",
+                format_duration(day.play_secs, german),
+                tr("playing", "gespielt"),
+                format_duration(day.video_secs, german),
+                tr("lessons", "Lektionen")
+            ),
+            comparison,
+            if streak > 0 && streak == longest { tr("still going", "läuft gerade") } else { tr("your record", "dein Rekord") },
+            format!("{} {}", thousands(all.notes), tr("notes", "Töne")),
         ];
-        let lessons = format!("{done_count} / {lesson_count}");
         let video_total = format_duration(all.video_secs, german);
         let play_total = format_duration(all.play_secs, german);
         self.with_state(|s| {
             s.set_stats_values(model(values.iter().map(SharedString::from).collect()));
+            s.set_stats_gain(gain.into());
             s.set_stats_details(model(details.iter().map(SharedString::from).collect()));
-            s.set_stats_days(model(days));
-            s.set_stats_scale(scale);
-            s.set_stats_lessons(lessons.into());
             s.set_stats_play_total(play_total.into());
             s.set_stats_video_total(video_total.into());
         });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn weeks_are_compared() {
+        let of = |week: u32, before: u32| compare_weeks(week * 60, before * 60, true);
+        assert_eq!(of(275, 198), ("+1 Std 17 Min".into(), "zur Vorwoche".into()));
+        assert_eq!(of(20, 55), (String::new(), "−35 Min zur Vorwoche".into()));
+        assert_eq!(of(20, 20), (String::new(), "wie in der Vorwoche".into()));
     }
 }

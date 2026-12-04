@@ -9,6 +9,7 @@ mod recording;
 mod recordings_page;
 mod rhythm_page;
 mod scales_page;
+mod stats_chart;
 mod stats_page;
 mod trainer_page;
 
@@ -120,6 +121,7 @@ struct App {
     jam: jam_page::JamSession,
     looper: loop_page::LoopSession,
     stats: stats_page::StatsSession,
+    chart: stats_chart::ChartSession,
     trainer: trainer_page::TrainerSession,
     rec: recording::RecSession,
     /// Search text and status filter of the Learn page (0 = all, 2 = started, 3 = completed).
@@ -195,6 +197,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
         jam: jam_page::JamSession::default(),
         looper: loop_page::LoopSession::default(),
         stats: stats_page::StatsSession::new(0),
+        chart: stats_chart::ChartSession::default(),
         trainer: trainer_page::TrainerSession::default(),
         rec: recording::RecSession::default(),
         learn_query: String::new(),
@@ -346,7 +349,14 @@ fn start_snapshot_tour(dir: PathBuf) {
                     app.open_save(recordings_page::SaveTarget::Take(crate::recordings::FileKind::Wav), format!("{} Yamaha Grand", recordings_page::name_stamp()));
                     "29-save-dialog"
                 }
-                29 => { app.save_close_public(); app.play_lesson(0, 0); "30-player" }
+                29 => {
+                    app.save_close_public();
+                    app.navigate(Page::Stats, true);
+                    app.with_state(|s| s.set_stats_view(1));
+                    app.chart_demo();
+                    "30-stats-year"
+                }
+                30 => { app.play_lesson(0, 0); "31-player" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -357,13 +367,13 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 30] = [
+const SNAP_NAMES: [&str; 31] = [
     "01-home", "02-soundfonts", "03-instruments", "04-play", "05-recordings",
     "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-loop-tracks",
     "13-loops", "14-stats", "15-trainer-levels", "16-trainer-intro", "17-trainer-hint",
     "18-trainer-success", "19-trainer-result", "20-scales", "21-scales-run", "22-scales-result",
     "23-rhythm", "24-rhythm-exercise", "25-rhythm-result", "26-learn-filter", "27-jam-scale",
-    "28-recordings", "29-save-dialog", "30-player",
+    "28-recordings", "29-save-dialog", "30-stats-year", "31-player",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -450,6 +460,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_player_loop, | | |app: &mut App| app.player_loop());
     on!(s, on_player_toggle_done, | | |app: &mut App| app.player_toggle_done());
     home_page::connect(&s);
+    stats_chart::connect(&s);
     jam_page::connect(&s);
     trainer_page::connect(&s);
     loop_page::connect(&s);
@@ -634,7 +645,10 @@ impl App {
             Page::Course => self.refresh_course(),
             Page::Jam => self.jam_opened(),
             Page::Looper | Page::Loops => self.loop_opened(),
-            Page::Stats => self.refresh_stats(),
+            Page::Stats => {
+                self.chart_opened();
+                self.refresh_stats();
+            }
             Page::Trainer => self.trainer_opened(),
             Page::Recordings => self.recs_opened(),
             Page::Scales => self.scales_opened(),

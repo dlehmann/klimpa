@@ -171,20 +171,20 @@ msgstr "HEUTE"
 msgid "LAST 7 DAYS"
 msgstr "LETZTE 7 TAGE"
 
-msgid "STREAK"
-msgstr "SERIE"
+msgid "CURRENT STREAK"
+msgstr "AKTUELLE SERIE"
 
 msgid "TOTAL"
 msgstr "GESAMT"
 
-msgid "PRACTICE TIME · LAST 14 DAYS"
-msgstr "ÜBUNGSZEIT · LETZTE 14 TAGE"
+msgid "PRACTICE TIME"
+msgstr "ÜBUNGSZEIT"
 
-msgid "Playing"
-msgstr "Spielen"
+msgid "Played"
+msgstr "Gespielt"
 
-msgid "Watching lessons"
-msgstr "Lektionen schauen"
+msgid "Lessons watched"
+msgstr "Lektionen geschaut"
 
 msgid "PLAYED IN TOTAL"
 msgstr "INSGESAMT GESPIELT"
@@ -192,17 +192,14 @@ msgstr "INSGESAMT GESPIELT"
 msgid "LESSONS WATCHED"
 msgstr "LEKTIONEN GESCHAUT"
 
-msgid "LESSONS COMPLETED"
-msgstr "LEKTIONEN ABGESCHLOSSEN"
+msgid "LONGEST STREAK"
+msgstr "LÄNGSTE SERIE"
 
 msgid "time with notes being played"
 msgstr "Zeit, in der du Töne gespielt hast"
 
 msgid "time with a lesson video running"
 msgstr "Zeit, in der ein Lektionsvideo lief"
-
-msgid "in all courses"
-msgstr "in allen Kursen"
 
 msgid "Add drum track"
 msgstr "Schlagzeugspur hinzufügen"
@@ -558,9 +555,6 @@ msgstr "Improvisieren"
 msgid "Choose a course"
 msgstr "Kurs auswählen"
 
-msgid "in the last 7 days"
-msgstr "in den letzten 7 Tagen"
-
 msgid "Rescan"
 msgstr "Neu einlesen"
 
@@ -578,3 +572,39 @@ msgstr "{0} Kurse und {1} Tutorials"
 
 msgid "Version"
 msgstr "Version"
+
+msgid "Days"
+msgstr "Tage"
+
+msgid "Year"
+msgstr "Jahr"
+
+msgid "Mo"
+msgstr "Mo"
+
+msgid "We"
+msgstr "Mi"
+
+msgid "Fr"
+msgstr "Fr"
+
+msgid "Su"
+msgstr "So"
+
+msgid "none"
+msgstr "keine"
+
+msgid "under 10"
+msgstr "unter 10"
+
+msgid "from 10"
+msgstr "ab 10"
+
+msgid "from 20"
+msgstr "ab 20"
+
+msgid "from 40 min"
+msgstr "ab 40 Min"
+
+msgid "Today"
+msgstr "Heute"
