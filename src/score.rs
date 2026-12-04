@@ -40,7 +40,7 @@ impl Column {
     /// Symbol of the chord, if it is one.
     fn chord(&self, german: bool) -> Option<String> {
         if self.cat {
-            return Some(chord::cat_name());
+            return Some(chord::CAT.to_string());
         }
         let pitch_classes = self.harmony.iter().fold(0u16, |m, &n| m | 1 << (n % 12)).count_ones();
         // Two notes may just overlap when a melody is played legato.
@@ -286,7 +286,7 @@ mod tests {
     fn cat_is_not_a_chord() {
         let mut s = Score::default();
         play(&mut s, &[(0, &[60, 62, 64]), (20, &[60, 62, 64, 65, 67]), (500, &[])]);
-        assert_eq!(s.current(false, Instant::now()).unwrap().symbol, chord::cat_name());
+        assert_eq!(s.current(false, Instant::now()).unwrap().symbol, chord::CAT);
     }
 
     #[test]

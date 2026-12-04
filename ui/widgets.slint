@@ -236,6 +236,8 @@ export struct ScoreBar {
 export struct ScoreChord {
     root: string,
     suffix: string,
+    // A cat instead of a chord.
+    cat: bool,
     notes: [StaffNote],
     ledger: [int],
     stems: [ScoreStem],
@@ -882,10 +884,17 @@ component ChordSymbol inherits Rectangle {
     in property <float> suffix-scale: 0.46;
     in property <color> ink: Theme.text;
     in property <length> baseline;
-    width: row.preferred-width;
+    width: root.chord.cat ? 1.9 * root.size : row.preferred-width;
     height: row.preferred-height;
     y: root.baseline + abs(base.font-metrics.descent) - self.height;
+    if root.chord.cat: Image {
+        y: parent.height - abs(base.font-metrics.descent) - self.height;
+        width: 100%;
+        height: self.width * 97 / 148;
+        source: Icons.cat;
+    }
     row := HorizontalLayout {
+        visible: !root.chord.cat;
         base := Text { text: root.chord.root; font-size: root.size; font-weight: 800; color: root.ink; }
         VerticalLayout {
             alignment: end;
@@ -1059,7 +1068,16 @@ export component ScoreView inherits Rectangle {
 
     // Long symbols such as "F♯m(maj7)/A" get smaller; this one has the full size and is only measured.
     full := ChordSymbol { visible: false; chord: root.now; size: 9.6 * root.gap; }
+    // Holds on to the top line of the staff.
+    if root.now.cat: Image {
+        width: 11 * root.gap;
+        height: self.width * 97 / 148;
+        x: (root.now-x + root.width - self.width) / 2;
+        y: root.top + StaffGrid.y(38, root.gap) - self.height * 82 / 97;
+        source: Icons.cat;
+    }
     ChordSymbol {
+        visible: !root.now.cat;
         x: root.now-x;
         chord: root.now;
         size: full.size * min(1, (root.width - root.now-x - 1.5 * root.gap) / max(1px, full.width));

@@ -1922,6 +1922,7 @@ fn score_chord(column: &Written) -> ScoreChord {
     ScoreChord {
         root: root.into(),
         suffix: suffix.into(),
+        cat: root == chord::CAT,
         notes: model(notes),
         ledger: model(ledger),
         stems: model(stems),

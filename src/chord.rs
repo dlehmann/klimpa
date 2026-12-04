@@ -1,7 +1,5 @@
 //! Chord recognition from a set of MIDI notes.
 
-use crate::i18n::tr;
-
 const ENGLISH: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B♭", "B"];
 const GERMAN: [&str; 12] = ["C", "C♯", "D", "E♭", "E", "F", "F♯", "G", "A♭", "A", "B", "H"];
 
@@ -101,16 +99,11 @@ pub fn detect_cat(notes: &[u8]) -> Option<u8> {
     notes.chunk_by(|a, b| b - a <= 2).find(|run| run.len() >= CAT_KEYS).map(|run| run[run.len() / 2])
 }
 
-/// Shown instead of a chord symbol.
-pub fn cat_name() -> String {
-    tr("Cat", "Katze")
-}
+/// Stands for a cat instead of a chord symbol; the staff shows a picture.
+pub const CAT: &str = "🐱";
 
 /// Splits a chord symbol into its root and the rest: "F♯m7/A" -> ("F♯", "m7/A").
 pub fn split_symbol(symbol: &str) -> (&str, &str) {
-    if symbol == cat_name() {
-        return (symbol, "");
-    }
     let accidental = |c: char| c == '♯' || c == '♭';
     let end = symbol.char_indices().skip(1).find(|&(_, c)| !accidental(c)).map_or(symbol.len(), |(i, _)| i);
     symbol.split_at(end)
@@ -136,8 +129,6 @@ mod tests {
         assert_eq!(detect_cat(&[60, 62, 64, 65]), None);
         assert_eq!(detect_cat(&[36, 48, 60, 62, 64, 67, 70]), None);
         assert_eq!(detect_cat(&[]), None);
-        let name = cat_name();
-        assert_eq!(split_symbol(&name), (name.as_str(), ""));
     }
 
     #[test]
