@@ -97,9 +97,25 @@ and GStreamer.
 
 ## Getting started
 
+### Prebuilt releases
+
+Every version tag (`v1.2.3`) builds a release on
+[GitHub](https://github.com/dlehmann/klimpa/releases) (workflow `.github/workflows/release.yml`):
+
+- **Windows** (`klimpa-<version>-windows-x86_64.zip`): unpack anywhere and start `klimpa.exe`.
+  FluidSynth and GStreamer are included. The unpacked folder is the media folder: put
+  SoundFonts into `soundfonts/` and courses into `videos/`.
+- **CachyOS / Arch Linux** (`klimpa-<version>-1-x86_64.pkg.tar.zst`): install with
+  `sudo pacman -U klimpa-*.pkg.tar.zst`. The app menu entry uses `~/Klimpa` as the media
+  folder (created on first start, override with `KLIMPA_ROOT`).
+
+To publish a new version, raise `version` in `Cargo.toml`, commit, then tag and push:
+`git tag v1.2.3 && git push origin v1.2.3`. The workflow stops if tag and `Cargo.toml` differ.
+
 ### Requirements
 
-- Linux with a desktop session (GNOME on Wayland or X11) or a KMS/DRM console
+- Linux with a desktop session (GNOME on Wayland or X11) or a KMS/DRM console; Windows works
+  too (see [Prebuilt releases](#prebuilt-releases))
 - Rust 1.95 or newer (required by Slint 1.19), installed with [rustup](https://rustup.rs)
 - FluidSynth 2, ALSA and GStreamer 1.x with the base, good and libav plugins
 - a digital piano or keyboard with USB-MIDI (optional: the on-screen keyboard works
@@ -390,7 +406,7 @@ Restart Klimpa afterwards (close it in *Settings* and tap the icon in the dock).
 | `KLIMPA_ROOT`         | current directory   | media root (also first CLI argument)           |
 | `KLIMPA_FULLSCREEN`   | –                   | `1` = start in full screen (`--fullscreen`)    |
 | `KLIMPA_STATE`        | `<root>/state.json` | where progress and settings are saved          |
-| `KLIMPA_AUDIO_DEVICE` | `default`           | ALSA device for FluidSynth                     |
+| `KLIMPA_AUDIO_DEVICE` | `default`           | ALSA (Windows: WASAPI) device for FluidSynth   |
 | `KLIMPA_SAMPLE_RATE`  | `48000`             | sample rate                                    |
 | `KLIMPA_PERIOD_SIZE`  | `128`               | ALSA period size (lower = less latency)        |
 | `KLIMPA_PERIODS`      | `4`                 | number of ALSA periods                         |

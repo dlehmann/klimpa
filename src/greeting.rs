@@ -48,7 +48,7 @@ pub fn greeting(day: u32, hour: u32, name: &str, german: bool) -> String {
 
 /// First name of the logged-in user, or the capitalized login name; may be empty.
 pub fn user_name() -> String {
-    let login = std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).unwrap_or_default();
+    let login = std::env::var("USER").or_else(|_| std::env::var("LOGNAME")).or_else(|_| std::env::var("USERNAME")).unwrap_or_default();
     let passwd = std::fs::read_to_string("/etc/passwd").unwrap_or_default();
     first_name(&passwd, &login)
 }

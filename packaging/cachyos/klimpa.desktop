@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Klimpa
+Comment=Play and learn piano
+Exec=klimpa-launch
+Icon=klimpa
+Terminal=false
+Categories=Audio;Music;Education;
+StartupWMClass=klimpa

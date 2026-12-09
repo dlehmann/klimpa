@@ -1,3 +1,6 @@
+// Release builds on Windows open no console window next to the app.
+#![cfg_attr(all(windows, not(debug_assertions)), windows_subsystem = "windows")]
+
 mod achievements;
 mod app;
 mod chord;
@@ -7,7 +10,14 @@ mod jam;
 mod library;
 mod looper;
 mod midi;
+#[cfg(target_os = "linux")]
 mod osk;
+/// The screen keyboard helper is Wayland-only; elsewhere the system handles text input.
+#[cfg(not(target_os = "linux"))]
+mod osk {
+    pub fn connect(_: &crate::AppWindow) {}
+    pub fn tapped(_: f32, _: f32) {}
+}
 mod recorder;
 mod recordings;
 mod rhythm;

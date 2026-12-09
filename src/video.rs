@@ -22,7 +22,27 @@ pub struct Player {
 }
 
 pub fn init() -> Result<()> {
+    #[cfg(windows)]
+    use_bundled_plugins();
     gst::init().context("GStreamer init")
+}
+
+/// The Windows release ships GStreamer next to `klimpa.exe` (plugins in
+/// `lib/gstreamer-1.0`); point GStreamer there unless the environment already says otherwise.
+#[cfg(windows)]
+fn use_bundled_plugins() {
+    let Some(dir) = std::env::current_exe().ok().and_then(|exe| exe.parent().map(Path::to_path_buf)) else { return };
+    let plugins = dir.join("lib").join("gstreamer-1.0");
+    let scanner = dir.join("gst-plugin-scanner.exe");
+    // SAFETY: called at the very start of main, before any other thread exists.
+    unsafe {
+        if plugins.is_dir() && std::env::var_os("GST_PLUGIN_SYSTEM_PATH").is_none() {
+            std::env::set_var("GST_PLUGIN_SYSTEM_PATH", &plugins);
+        }
+        if scanner.is_file() && std::env::var_os("GST_PLUGIN_SCANNER").is_none() {
+            std::env::set_var("GST_PLUGIN_SCANNER", &scanner);
+        }
+    }
 }
 
 /// Returns the names of GStreamer elements needed for MP4/H.264 playback that are missing.

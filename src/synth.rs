@@ -50,6 +50,12 @@ unsafe extern "C" {
 
 const FLUID_WARN: c_int = 2;
 
+/// FluidSynth audio driver: ALSA on Linux, WASAPI on Windows.
+#[cfg(not(windows))]
+const AUDIO_DRIVER: &str = "alsa";
+#[cfg(windows)]
+const AUDIO_DRIVER: &str = "wasapi";
+
 const FLUID_OK: c_int = 0;
 /// Channel of the live sound (MIDI keyboard and on-screen keyboard).
 const CHANNEL: c_int = 0;
@@ -107,8 +113,8 @@ impl Synth {
             if settings.is_null() {
                 bail!("new_fluid_settings failed");
             }
-            fluid_settings_setstr(settings, cstr("audio.driver").as_ptr(), cstr("alsa").as_ptr());
-            fluid_settings_setstr(settings, cstr("audio.alsa.device").as_ptr(), cstr(&cfg.device).as_ptr());
+            fluid_settings_setstr(settings, cstr("audio.driver").as_ptr(), cstr(AUDIO_DRIVER).as_ptr());
+            fluid_settings_setstr(settings, cstr(&format!("audio.{AUDIO_DRIVER}.device")).as_ptr(), cstr(&cfg.device).as_ptr());
             fluid_settings_setnum(settings, cstr("synth.sample-rate").as_ptr(), cfg.sample_rate);
             fluid_settings_setint(settings, cstr("audio.period-size").as_ptr(), cfg.period_size);
             fluid_settings_setint(settings, cstr("audio.periods").as_ptr(), cfg.periods);
@@ -124,7 +130,7 @@ impl Synth {
             if driver.is_null() {
                 delete_fluid_synth(synth);
                 delete_fluid_settings(settings);
-                bail!("could not open ALSA device '{}'", cfg.device);
+                bail!("could not open {AUDIO_DRIVER} device '{}'", cfg.device);
             }
             Ok(Synth { settings, synth, driver, fonts: Mutex::new(HashMap::new()) })
         }

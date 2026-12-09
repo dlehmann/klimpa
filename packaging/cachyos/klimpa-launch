@@ -1,0 +1,6 @@
+#!/bin/sh
+# Starts Klimpa with its media folder (default ~/Klimpa, override with KLIMPA_ROOT),
+# creating the folder layout on first start.
+root="${KLIMPA_ROOT:-$HOME/Klimpa}"
+mkdir -p "$root/soundfonts" "$root/videos" "$root/loops" "$root/recordings"
+exec klimpa "$@" "$root"

@@ -1543,7 +1543,7 @@ impl App {
     }
 
     /// Saves everything and switches the device off: asks the GNOME session first (works no
-    /// matter how Klimpa was started), `systemctl poweroff` as fallback.
+    /// matter how Klimpa was started), `systemctl poweroff` as fallback; `shutdown` on Windows.
     fn power_off(&mut self) {
         self.save_playing_progress();
         self.flush_stats();
@@ -1555,6 +1555,9 @@ impl App {
                 Ok(status) => Err(format!("{cmd}: {status}")),
                 Err(e) => Err(format!("{cmd}: {e}")),
             };
+            #[cfg(windows)]
+            let failed = run("shutdown", &["/s", "/t", "0"]).err();
+            #[cfg(not(windows))]
             let failed = run("gnome-session-quit", &["--power-off", "--no-prompt"])
                 .or_else(|_| run("systemctl", &["poweroff"]))
                 .err();

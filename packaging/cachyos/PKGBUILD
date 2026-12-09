@@ -1,0 +1,44 @@
+# Pacman package for CachyOS / Arch Linux.
+# The release workflow sets pkgver and puts the source tarball next to this file;
+# run by hand, makepkg downloads the tagged source from GitHub.
+pkgname=klimpa
+pkgver=1.0.0
+pkgrel=1
+pkgdesc='Touch-friendly piano companion: sound module, video courses, jam session and loop station'
+arch=('x86_64')
+url='https://github.com/dlehmann/klimpa'
+license=('GPL-3.0-or-later')
+depends=('fluidsynth' 'alsa-lib' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-libav'
+         'libxkbcommon' 'fontconfig' 'wayland' 'libinput' 'mesa' 'systemd-libs' 'gcc-libs' 'glibc')
+makedepends=('cargo' 'pkgconf')
+options=('!lto')
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=('SKIP')
+
+prepare() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo fetch --locked --target "$(rustc -vV | sed -n 's/host: //p')"
+}
+
+build() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable CARGO_TARGET_DIR=target
+    cargo build --frozen --release
+}
+
+check() {
+    cd "$pkgname-$pkgver"
+    export RUSTUP_TOOLCHAIN=stable
+    cargo test --frozen --release
+}
+
+package() {
+    cd "$pkgname-$pkgver"
+    install -Dm755 target/release/klimpa "$pkgdir/usr/bin/klimpa"
+    install -Dm755 packaging/cachyos/klimpa-launch "$pkgdir/usr/bin/klimpa-launch"
+    install -Dm644 packaging/cachyos/klimpa.desktop "$pkgdir/usr/share/applications/klimpa.desktop"
+    install -Dm644 assets/klimpa-icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/klimpa.svg"
+    install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
+    install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"
+}
