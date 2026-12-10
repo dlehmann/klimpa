@@ -106,9 +106,13 @@ Every version tag (`v1.2.3`) builds a release on
   FluidSynth and GStreamer are included.
 - **CachyOS / Arch Linux** (`klimpa-<version>-1-x86_64.pkg.tar.zst`): install with
   `sudo pacman -U klimpa-*.pkg.tar.zst` and start Klimpa from the app menu.
+- **Ubuntu 26.04** (`klimpa_<version>-1_amd64.deb`): install with
+  `sudo apt install ./klimpa_*_amd64.deb` (pulls in FluidSynth and the GStreamer plugins)
+  and start Klimpa from the app menu.
 
-Both use `Klimpa` in your documents folder as media folder (created on first start); it can
-be changed in *Settings*.
+All use `klimpa` in your home folder (`~/klimpa`, on Windows `C:\Users\<name>\klimpa`) as
+media folder and create it with its sub-folders on first start; it can be changed in
+*Settings*.
 
 To publish a new version, raise `version` in `Cargo.toml`, commit, then tag and push:
 `git tag v1.2.3 && git push origin v1.2.3`. The workflow stops if tag and `Cargo.toml` differ.
@@ -159,8 +163,7 @@ The release binary is `target/release/klimpa`.
 ### Prepare a media folder
 
 Klimpa reads everything from one media folder. Without a folder argument it uses the folder
-chosen in *Settings* (*Change*), by default `Klimpa` in your documents folder
-(`~/Documents/Klimpa`, `~/Dokumente/Klimpa`, …); missing sub-folders are created. *Settings*
+chosen in *Settings* (*Change*), by default `~/klimpa`; missing sub-folders are created. *Settings*
 also has a short guide to the folder layout, `course.json` and pictures.
 
 The repository folder itself works fine as well: it already contains the empty folders
@@ -352,26 +355,27 @@ pressing *Power*), because the linux-surface kernel is not signed by Microsoft.
 Alternatively keep Secure Boot and enroll the linux-surface key with
 `linux-surface-secureboot-mok` (see the comments in `deploy/surface-setup.sh`).
 
-### 2. Surface kernel and build dependencies
+### 2. Surface kernel
 
 ```sh
 sudo apt install git
-git clone <repository url> ~/klimpa
-sudo bash ~/klimpa/deploy/surface-setup.sh
+git clone <repository url> /tmp/klimpa-src
+sudo bash /tmp/klimpa-src/deploy/surface-setup.sh
 sudo reboot
 ```
 
-The script installs all updates, adds the linux-surface repository, installs the Surface
-kernel with `iptsd` for the touch screen and everything needed to build Klimpa. After the
-reboot `uname -r` should end in `-surface` and the touch screen should work with several
-fingers.
+The script installs all updates, adds the linux-surface repository and installs the Surface
+kernel with `iptsd` for the touch screen (plus the libraries for building Klimpa yourself).
+After the reboot `uname -r` should end in `-surface` and the touch screen should work with
+several fingers.
 
-### 3. Rust, media and build
+### 3. Install Klimpa and the media
+
+Download `klimpa_<version>-1_amd64.deb` from the
+[releases](https://github.com/dlehmann/klimpa/releases) and install it:
 
 ```sh
-curl https://sh.rustup.rs -sSf | sh
-cd ~/klimpa
-cargo build --release
+sudo apt install ./klimpa_*_amd64.deb
 ```
 
 Copy your SoundFonts to `~/klimpa/soundfonts/` and your courses to `~/klimpa/videos/`
@@ -387,10 +391,11 @@ session and the loop station drums.
 ### 4. Start Klimpa automatically
 
 ```sh
-bash ~/klimpa/deploy/install-desktop.sh --autostart
+bash /usr/share/klimpa/install-desktop.sh --autostart
 ```
 
-Then in the GNOME settings:
+This starts Klimpa in full screen from the dock and at login and keeps the screen on while
+it runs. Then in the GNOME settings:
 
 - *System → Users → Automatic Login*: on, so the tablet starts straight into Klimpa.
 - *Accessibility → Typing → Screen Keyboard*: on, for the few text fields of the desktop.
@@ -399,13 +404,9 @@ Klimpa can be closed or the tablet shut down from *Settings* in the app.
 
 ### Updating
 
-```sh
-cd ~/klimpa
-git pull
-cargo build --release
-```
-
-Restart Klimpa afterwards (close it in *Settings* and tap the icon in the dock).
+Install the `.deb` of the new release the same way (`sudo apt install ./klimpa_*_amd64.deb`)
+and restart Klimpa (close it in *Settings* and tap the icon in the dock). Media, progress
+and settings stay where they are.
 
 ## Configuration
 

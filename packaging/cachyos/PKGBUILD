@@ -37,7 +37,7 @@ check() {
 package() {
     cd "$pkgname-$pkgver"
     install -Dm755 target/release/klimpa "$pkgdir/usr/bin/klimpa"
-    install -Dm644 packaging/cachyos/klimpa.desktop "$pkgdir/usr/share/applications/klimpa.desktop"
+    install -Dm644 packaging/linux/klimpa.desktop "$pkgdir/usr/share/applications/klimpa.desktop"
     install -Dm644 assets/klimpa-icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/klimpa.svg"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"
     install -Dm644 LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE"

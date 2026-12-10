@@ -6,9 +6,9 @@ use std::path::{Path, PathBuf};
 /// Folders every media folder gets.
 pub const MEDIA_FOLDERS: [&str; 4] = ["soundfonts", "videos", "loops", "recordings"];
 
-/// `Klimpa` in the user's documents folder (home folder if there is none).
+/// `klimpa` in the user's home folder.
 pub fn default_media_root() -> PathBuf {
-    dirs::document_dir().or_else(dirs::home_dir).unwrap_or_default().join("Klimpa")
+    dirs::home_dir().unwrap_or_default().join("klimpa")
 }
 
 /// `KLIMPA_STATE`, otherwise `state.json` in the user's config folder

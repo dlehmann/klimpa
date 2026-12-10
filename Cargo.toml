@@ -1,6 +1,6 @@
 [package]
 name = "klimpa"
-version = "1.1.0"
+version = "1.2.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Touch-friendly piano companion: sound module, video courses, jam session and loop station"
@@ -40,3 +40,23 @@ opt-level = 3
 opt-level = 3
 [profile.dev.package.fdeflate]
 opt-level = 3
+
+# Ubuntu/Debian package, built with `cargo deb` (see .github/workflows/release.yml).
+[package.metadata.deb]
+maintainer = "Dennis Lehmann"
+copyright = "Dennis Lehmann"
+section = "sound"
+priority = "optional"
+depends = "$auto, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-libav, xdg-desktop-portal"
+recommends = "fonts-inter, gstreamer1.0-plugins-bad, xdg-desktop-portal-gnome | xdg-desktop-portal-gtk"
+extended-description = """\
+Klimpa turns a touch screen next to a digital piano into a sound module, video course \
+player, chord, scale and rhythm trainer, jam session and loop station. \
+The media folder defaults to ~/klimpa and is created on first start."""
+assets = [
+    ["target/release/klimpa", "usr/bin/", "755"],
+    ["packaging/linux/klimpa.desktop", "usr/share/applications/", "644"],
+    ["assets/klimpa-icon.svg", "usr/share/icons/hicolor/scalable/apps/klimpa.svg", "644"],
+    ["deploy/install-desktop.sh", "usr/share/klimpa/", "755"],
+    ["README.md", "usr/share/doc/klimpa/", "644"],
+]

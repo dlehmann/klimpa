@@ -1,5 +1,5 @@
-# Builds Klimpa for Windows and CachyOS. A pushed version tag (v1.2.3) also publishes
-# both builds as a GitHub release; a manual run only keeps them as workflow artifacts.
+# Builds Klimpa for Windows, CachyOS and Ubuntu. A pushed version tag (v1.2.3) also publishes
+# all builds as a GitHub release; a manual run only keeps them as workflow artifacts.
 name: Release
 
 on:
@@ -101,9 +101,48 @@ jobs:
           path: dist/*.pkg.tar.zst
           if-no-files-found: error
 
+  ubuntu:
+    needs: version
+    runs-on: ubuntu-latest
+    # Built on the Ubuntu release the package is for, so it links against its libraries.
+    container: ubuntu:26.04
+    env:
+      VERSION: ${{ needs.version.outputs.version }}
+      DEBIAN_FRONTEND: noninteractive
+    steps:
+      - name: Install build dependencies
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates curl git build-essential pkg-config dpkg-dev \
+            libfluidsynth-dev libasound2-dev libudev-dev libinput-dev libxkbcommon-dev \
+            libgbm-dev libdrm-dev libfontconfig-dev libwayland-dev \
+            libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev
+      - uses: actions/checkout@v4
+      - name: Install Rust
+        run: |
+          curl -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+      - name: Build and test
+        run: |
+          cargo build --release --locked
+          cargo test --release --locked
+      - name: Build package
+        run: |
+          cargo install cargo-deb --locked
+          cargo deb --no-build --deb-revision 1 \
+            --output "dist/klimpa_${VERSION}-1_amd64.deb"
+          dpkg-deb --info dist/*.deb
+          dpkg-deb --contents dist/*.deb
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ubuntu
+          path: dist/*.deb
+          if-no-files-found: error
+
   release:
     if: github.ref_type == 'tag'
-    needs: [version, windows, cachyos]
+    needs: [version, windows, cachyos, ubuntu]
     runs-on: ubuntu-latest
     permissions:
       contents: write
