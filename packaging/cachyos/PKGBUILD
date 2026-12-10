@@ -10,6 +10,7 @@ url='https://github.com/dlehmann/klimpa'
 license=('GPL-3.0-or-later')
 depends=('fluidsynth' 'alsa-lib' 'gstreamer' 'gst-plugins-base' 'gst-plugins-good' 'gst-libav'
          'libxkbcommon' 'fontconfig' 'wayland' 'libinput' 'mesa' 'systemd-libs' 'gcc-libs' 'glibc')
+optdepends=('xdg-desktop-portal: folder picker for the media folder')
 makedepends=('cargo' 'pkgconf')
 options=('!lto')
 source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
@@ -36,7 +37,6 @@ check() {
 package() {
     cd "$pkgname-$pkgver"
     install -Dm755 target/release/klimpa "$pkgdir/usr/bin/klimpa"
-    install -Dm755 packaging/cachyos/klimpa-launch "$pkgdir/usr/bin/klimpa-launch"
     install -Dm644 packaging/cachyos/klimpa.desktop "$pkgdir/usr/share/applications/klimpa.desktop"
     install -Dm644 assets/klimpa-icon.svg "$pkgdir/usr/share/icons/hicolor/scalable/apps/klimpa.svg"
     install -Dm644 README.md "$pkgdir/usr/share/doc/$pkgname/README.md"

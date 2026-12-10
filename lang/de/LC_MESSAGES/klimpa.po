@@ -611,3 +611,81 @@ msgstr "ab 40 Min"
 
 msgid "Today"
 msgstr "Heute"
+
+msgid "Change"
+msgstr "Ändern"
+
+msgid "What goes into the media folder"
+msgstr "Was in den Medienordner gehört"
+
+msgid "Folders, course.json, pictures"
+msgstr "Ordner, course.json, Bilder"
+
+msgid "Show"
+msgstr "Anzeigen"
+
+msgid "Klimpa reads SoundFonts, courses and pictures from this folder and saves loops and recordings into it. Missing folders are created automatically. After adding files tap Rescan in the settings."
+msgstr "Klimpa liest SoundFonts, Kurse und Bilder aus diesem Ordner und speichert Loops und Aufnahmen darin. Fehlende Ordner werden automatisch angelegt. Nach dem Hinzufügen von Dateien in den Optionen auf „Neu einlesen“ tippen."
+
+msgid "FOLDERS"
+msgstr "ORDNER"
+
+msgid "Klimpa/\n├── soundfonts/          SoundFonts (.sf2, .sf3)\n│   ├── Piano.sf2\n│   ├── Piano.jpg        SoundFont picture\n│   └── Piano/           instrument pictures\n│       └── 000-004.jpg\n├── videos/              one folder per course\n│   └── Piano Basics/\n│       ├── course.json  optional\n│       ├── cover.jpg    course picture\n│       └── 01 Chapter/\n│           ├── 01 Welcome.mp4\n│           └── 01 Welcome.jpg\n├── loops/               saved loops\n└── recordings/          MIDI and WAV files"
+msgstr "Klimpa/\n├── soundfonts/          SoundFonts (.sf2, .sf3)\n│   ├── Klavier.sf2\n│   ├── Klavier.jpg      Bild der SoundFont\n│   └── Klavier/         Instrumentenbilder\n│       └── 000-004.jpg\n├── videos/              ein Ordner pro Kurs\n│   └── Klavier-Grundlagen/\n│       ├── course.json  optional\n│       ├── cover.jpg    Kursbild\n│       └── 01 Kapitel/\n│           ├── 01 Willkommen.mp4\n│           └── 01 Willkommen.jpg\n├── loops/               gespeicherte Loops\n└── recordings/          MIDI- und WAV-Dateien"
+
+msgid "COURSES AND TUTORIALS"
+msgstr "KURSE UND TUTORIALS"
+
+msgid "Every folder in videos/ is one course. Sub-folders become chapters; lessons are sorted naturally by name (2 before 10) unless course.json sets the order."
+msgstr "Jeder Ordner in videos/ ist ein Kurs. Unterordner werden zu Kapiteln; die Lektionen sind natürlich nach Namen sortiert (2 vor 10), sofern course.json keine Reihenfolge vorgibt."
+
+msgid "There are two kinds, shown on two tabs of the Learn page: courses (lessons to work through) and tutorials (songs). Set the kind with \"type\" in course.json; without it the folder is a course."
+msgstr "Es gibt zwei Arten, die auf zwei Tabs der Seite „Lernen“ erscheinen: Kurse (Lektionen zum Durcharbeiten) und Tutorials (Songs). Die Art legt \"type\" in course.json fest; ohne Angabe ist der Ordner ein Kurs."
+
+msgid "Lessons can be videos (mp4, mkv, mov, webm, avi, m4v), audio files (mp3, ogg, flac, wav, m4a, opus) or pictures (jpg, png, webp) that are shown full screen, e.g. sheet music."
+msgstr "Lektionen können Videos (mp4, mkv, mov, webm, avi, m4v), Audiodateien (mp3, ogg, flac, wav, m4a, opus) oder Bilder (jpg, png, webp) sein, die im Vollbild gezeigt werden, z. B. Noten."
+
+msgid "SOUNDFONTS"
+msgstr "SOUNDFONTS"
+
+msgid "Put SoundFonts (.sf2 or .sf3) into soundfonts/. Jam session, loop station and metronome need a General MIDI SoundFont with drum kits (bank 128), e.g. SGM."
+msgstr "SoundFonts (.sf2 oder .sf3) gehören nach soundfonts/. Jam Session, Loop Station und Metronom brauchen eine General-MIDI-SoundFont mit Schlagzeug (Bank 128), z. B. SGM."
+
+msgid "Optional file in the course folder for title, description, kind and order of the lessons:"
+msgstr "Optionale Datei im Kursordner für Titel, Beschreibung, Art und Reihenfolge der Lektionen:"
+
+msgid "• \"type\": \"course\" or \"tutorial\"\n• \"lessons\": paths relative to the course folder, with /; an entry with \"file\" and \"title\" gives a lesson a nicer name\n• Files that are not listed are added at the end; progress is kept when the order changes\n• The file must be valid JSON in UTF-8"
+msgstr "• \"type\": \"course\" (Kurs) oder \"tutorial\"\n• \"lessons\": Pfade relativ zum Kursordner, mit /; ein Eintrag mit \"file\" und \"title\" gibt einer Lektion einen schöneren Namen\n• Nicht aufgeführte Dateien kommen ans Ende; der Fortschritt bleibt erhalten, wenn sich die Reihenfolge ändert\n• Die Datei muss gültiges JSON in UTF-8 sein"
+
+msgid "PICTURES"
+msgstr "BILDER"
+
+msgid "All pictures are optional (JPEG, PNG or WebP); without one Klimpa draws a gradient with an icon. Pictures are cropped to fill their tile, so keep the important part in the middle. Suggested sizes in pixels:"
+msgstr "Alle Bilder sind optional (JPEG, PNG oder WebP); ohne Bild zeichnet Klimpa einen Farbverlauf mit Symbol. Bilder werden auf ihre Kachel zugeschnitten, das Wichtige sollte also in der Mitte liegen. Empfohlene Größen in Pixel:"
+
+msgid "Course picture"
+msgstr "Kursbild"
+
+msgid "videos/<course>/cover.jpg"
+msgstr "videos/<Kurs>/cover.jpg"
+
+msgid "Lesson picture"
+msgstr "Lektionsbild"
+
+msgid "same name as the lesson: 01 Welcome.mp4 → 01 Welcome.jpg"
+msgstr "gleicher Name wie die Lektion: 01 Willkommen.mp4 → 01 Willkommen.jpg"
+
+msgid "SoundFont picture"
+msgstr "SoundFont-Bild"
+
+msgid "same name as the SoundFont: Piano.sf2 → Piano.jpg"
+msgstr "gleicher Name wie die SoundFont: Klavier.sf2 → Klavier.jpg"
+
+msgid "Instrument picture"
+msgstr "Instrumentenbild"
+
+msgid "soundfonts/<SoundFont>/<bank>-<program>.jpg, three digits each, e.g. Piano/000-004.jpg"
+msgstr "soundfonts/<SoundFont>/<Bank>-<Programm>.jpg, je dreistellig, z. B. Klavier/000-004.jpg"
+
+msgid "This folder was given when Klimpa was started (command line or KLIMPA_ROOT) and is used at every such start; a folder chosen in the settings applies until then."
+msgstr "Dieser Ordner wurde beim Start von Klimpa angegeben (Kommandozeile oder KLIMPA_ROOT) und gilt bei jedem solchen Start; ein in den Optionen gewählter Ordner gilt bis dahin."

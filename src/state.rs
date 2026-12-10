@@ -100,6 +100,8 @@ pub struct State {
     pub achievements: BTreeMap<String, String>,
     /// How often a cat walked over the keys.
     pub cats: u32,
+    /// Media folder chosen in the settings (None = default folder).
+    pub media_root: Option<PathBuf>,
 }
 
 /// Scale trainer progress and options.
@@ -175,6 +177,7 @@ impl Default for State {
             rhythm: RhythmSettings::default(),
             achievements: BTreeMap::new(),
             cats: 0,
+            media_root: None,
         }
     }
 }
@@ -201,6 +204,9 @@ impl Store {
 
     /// Writes atomically (temp file + rename) so a power cut never corrupts the file.
     pub fn save(&self) {
+        if let Some(dir) = self.path.parent() {
+            let _ = fs::create_dir_all(dir);
+        }
         let tmp = self.path.with_extension("json.tmp");
         let result = serde_json::to_string_pretty(&self.state)
             .map_err(std::io::Error::other)

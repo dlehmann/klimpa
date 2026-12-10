@@ -18,6 +18,7 @@ mod osk {
     pub fn connect(_: &crate::AppWindow) {}
     pub fn tapped(_: f32, _: f32) {}
 }
+mod paths;
 mod recorder;
 mod recordings;
 mod rhythm;
@@ -37,7 +38,9 @@ use std::path::PathBuf;
 
 /// Command line: `klimpa [--fullscreen] [media root]`.
 struct Args {
-    root: PathBuf,
+    /// Media folder from the command line or `KLIMPA_ROOT`; otherwise the one chosen in the
+    /// settings or the default folder is used.
+    root: Option<PathBuf>,
     fullscreen: bool,
 }
 
@@ -50,9 +53,7 @@ fn parse_args() -> Args {
             _ => root = Some(PathBuf::from(arg)),
         }
     }
-    let root = root
-        .or_else(|| std::env::var("KLIMPA_ROOT").ok().map(PathBuf::from))
-        .unwrap_or_else(|| std::env::current_dir().unwrap_or_default());
+    let root = root.or_else(|| std::env::var("KLIMPA_ROOT").ok().map(PathBuf::from));
     Args { root, fullscreen }
 }
 

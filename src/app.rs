@@ -142,9 +142,28 @@ struct App {
     after_load: Option<Box<dyn FnOnce(&mut App)>>,
 }
 
-pub fn setup(ui: &AppWindow, root: PathBuf) {
-    let state_path = std::env::var("KLIMPA_STATE").map(PathBuf::from).unwrap_or_else(|_| root.join("state.json"));
-    let store = Store::load(&state_path);
+/// `root_override` is the media folder from the command line or `KLIMPA_ROOT`; without it
+/// the folder chosen in the settings or the default folder is used.
+pub fn setup(ui: &AppWindow, root_override: Option<PathBuf>) {
+    let state_path = crate::paths::state_file();
+    // Older versions started in the media folder (or got it as argument) and kept the
+    // state there: on the first start take it over and remember that folder.
+    let first_start = !state_path.exists();
+    let legacy_root = root_override.clone().or_else(|| std::env::current_dir().ok());
+    let adopted = legacy_root.as_deref().is_some_and(|r| crate::paths::adopt_legacy_state(r, &state_path));
+    let mut store = Store::load(&state_path);
+    if let Some(r) = legacy_root.as_deref().filter(|r| first_start && (adopted || crate::paths::looks_like_media_root(r))) {
+        store.state.media_root = Some(crate::paths::absolute(r));
+        store.save();
+    }
+    let root_fixed = root_override.is_some();
+    let root = root_override
+        .or_else(|| store.state.media_root.clone())
+        .unwrap_or_else(crate::paths::default_media_root);
+    let root = crate::paths::absolute(&root);
+    if let Err(e) = crate::paths::prepare_media_root(&root) {
+        eprintln!("could not create media folder {}: {e}", root.display());
+    }
     crate::recordings::migrate_exports(&root);
     i18n::set_language(&store.state.language);
 
@@ -222,6 +241,7 @@ pub fn setup(ui: &AppWindow, root: PathBuf) {
     s.set_score_past(ModelRc::from(app.score_model.clone()));
     s.set_version(env!("CARGO_PKG_VERSION").into());
     s.set_media_root(app.root.display().to_string().into());
+    s.set_media_root_fixed(root_fixed);
     s.set_audio_device(if app.synth.is_some() {
         app.audio_device.clone().into()
     } else {
@@ -373,6 +393,7 @@ fn start_snapshot_tour(dir: PathBuf) {
                     "31-stats-year"
                 }
                 31 => { app.play_lesson(0, 0); "32-player" }
+                32 => { app.navigate(Page::MediaHelp, true); "33-media-help" }
                 _ => { let _ = slint::quit_event_loop(); "" }
             };
             name.to_string()
@@ -383,13 +404,13 @@ fn start_snapshot_tour(dir: PathBuf) {
     });
 }
 
-const SNAP_NAMES: [&str; 32] = [
+const SNAP_NAMES: [&str; 33] = [
     "01-home", "02-soundfonts", "03-instruments", "04-play", "05-recordings",
     "06-courses", "07-course", "08-reset", "09-settings", "10-jam", "11-looper", "12-loop-tracks",
     "13-loops", "14-stats", "15-trainer-levels", "16-trainer-intro", "17-trainer-hint",
     "18-trainer-success", "19-trainer-result", "20-scales", "21-scales-run", "22-scales-result",
     "23-rhythm", "24-rhythm-exercise", "25-rhythm-result", "26-learn-filter", "27-jam-scale",
-    "28-recordings", "29-save-dialog", "30-achievements", "31-stats-year", "32-player",
+    "28-recordings", "29-save-dialog", "30-achievements", "31-stats-year", "32-player", "33-media-help",
 ];
 
 fn save_png(path: &std::path::Path, buf: &slint::SharedPixelBuffer<slint::Rgba8Pixel>) -> anyhow::Result<()> {
@@ -488,6 +509,7 @@ fn connect_callbacks(ui: &AppWindow) {
     on!(s, on_set_german_notes, |g| |app: &mut App| app.set_german_notes(g));
     on!(s, on_set_language, |l| |app: &mut App| app.set_language(&l));
     on!(s, on_rescan, | | |app: &mut App| app.rescan());
+    on!(s, on_choose_media_root, | | |app: &mut App| app.choose_media_root());
     on!(s, on_ask_power_off, | | |app: &mut App| app.ask_confirm(Confirm::PowerOff));
     s.on_quit(|| {
         let _ = slint::quit_event_loop();
@@ -1876,6 +1898,41 @@ impl App {
         self.refresh_all();
         self.refresh_instruments();
         self.refresh_course();
+    }
+
+    /// Opens the system's folder picker; the chosen folder becomes the media folder.
+    fn choose_media_root(&mut self) {
+        let start = self.root.clone();
+        let title = tr("Choose media folder", "Medienordner wählen");
+        let mut dialog = rfd::AsyncFileDialog::new().set_title(title).set_directory(&start);
+        // With the window as parent the dialog opens above it, also in full screen.
+        if let Some(ui) = self.ui() {
+            dialog = dialog.set_parent(&ui.window().window_handle());
+        }
+        let picked = dialog.pick_folder();
+        let _ = slint::spawn_local(async move {
+            if let Some(folder) = picked.await {
+                with_app(|app| app.set_media_root(folder.path().to_path_buf()));
+            }
+        });
+    }
+
+    /// Switches to another media folder and remembers it for the next start.
+    fn set_media_root(&mut self, root: PathBuf) {
+        let root = crate::paths::absolute(&root);
+        if let Err(e) = crate::paths::prepare_media_root(&root) {
+            self.show_message(format!("{}: {e}", tr("Folder cannot be used", "Ordner kann nicht verwendet werden")));
+            return;
+        }
+        self.root = root.clone();
+        self.store.state.media_root = Some(root);
+        self.store.save();
+        let path = self.root.display().to_string();
+        self.with_state(|s| {
+            s.set_media_root(path.into());
+            s.set_media_root_fixed(false);
+        });
+        self.rescan();
     }
 
     fn rescan(&mut self) {

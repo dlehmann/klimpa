@@ -29,7 +29,9 @@ install -m 0644 "$icon_src" "$icon"
 
 # gnome-session-inhibit keeps the screen on and prevents suspend while Klimpa runs,
 # e.g. when only the piano is played and the touchscreen is not touched for a while.
-exec_line="$bin --fullscreen $dir"
+# No folder argument: Klimpa uses the media folder chosen in its settings. Starting in the
+# repository lets a first start take over the state.json that older versions kept there.
+exec_line="$bin --fullscreen"
 if command -v gnome-session-inhibit >/dev/null; then
     exec_line="gnome-session-inhibit --inhibit idle:suspend --reason Klimpa $exec_line"
 fi
@@ -40,6 +42,7 @@ Type=Application
 Name=Klimpa
 Comment=Play and learn piano
 Exec=$exec_line
+Path=$dir
 Icon=$icon
 Terminal=false
 Categories=Audio;Music;Education;

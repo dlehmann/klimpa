@@ -1,6 +1,6 @@
 [package]
 name = "klimpa"
-version = "1.0.0"
+version = "1.1.0"
 edition = "2024"
 rust-version = "1.95"
 description = "Touch-friendly piano companion: sound module, video courses, jam session and loop station"
@@ -9,13 +9,15 @@ license = "GPL-3.0-or-later"
 [dependencies]
 anyhow = "1.0.105"
 chrono = { version = "0.4.45", default-features = false, features = ["clock"] }
+dirs = "7.0.0"
 gstreamer = "0.25.4"
 gstreamer-app = "0.25.2"
 midir = "0.11.2"
 png = "0.18.1"
+rfd = "0.18.0"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "image-default-formats", "unstable-winit-030"] }
+slint = { version = "1.19.1", default-features = false, features = ["std", "compat-1-2", "backend-winit", "renderer-femtovg", "image-default-formats", "unstable-winit-030", "raw-window-handle-06"] }
 
 # Wayland screen keyboard (GNOME) and the direct KMS backend exist only on Linux.
 [target.'cfg(target_os = "linux")'.dependencies]

@@ -103,11 +103,12 @@ Every version tag (`v1.2.3`) builds a release on
 [GitHub](https://github.com/dlehmann/klimpa/releases) (workflow `.github/workflows/release.yml`):
 
 - **Windows** (`klimpa-<version>-windows-x86_64.zip`): unpack anywhere and start `klimpa.exe`.
-  FluidSynth and GStreamer are included. The unpacked folder is the media folder: put
-  SoundFonts into `soundfonts/` and courses into `videos/`.
+  FluidSynth and GStreamer are included.
 - **CachyOS / Arch Linux** (`klimpa-<version>-1-x86_64.pkg.tar.zst`): install with
-  `sudo pacman -U klimpa-*.pkg.tar.zst`. The app menu entry uses `~/Klimpa` as the media
-  folder (created on first start, override with `KLIMPA_ROOT`).
+  `sudo pacman -U klimpa-*.pkg.tar.zst` and start Klimpa from the app menu.
+
+Both use `Klimpa` in your documents folder as media folder (created on first start); it can
+be changed in *Settings*.
 
 To publish a new version, raise `version` in `Cargo.toml`, commit, then tag and push:
 `git tag v1.2.3 && git push origin v1.2.3`. The workflow stops if tag and `Cargo.toml` differ.
@@ -157,9 +158,14 @@ The release binary is `target/release/klimpa`.
 
 ### Prepare a media folder
 
-Klimpa reads everything from one media folder. The repository folder itself works fine:
-it already contains the empty folders `soundfonts/`, `videos/`, `loops/` and `recordings/`
-(only their `.gitkeep` is tracked, everything you put into them is ignored by git).
+Klimpa reads everything from one media folder. Without a folder argument it uses the folder
+chosen in *Settings* (*Change*), by default `Klimpa` in your documents folder
+(`~/Documents/Klimpa`, `~/Dokumente/Klimpa`, …); missing sub-folders are created. *Settings*
+also has a short guide to the folder layout, `course.json` and pictures.
+
+The repository folder itself works fine as well: it already contains the empty folders
+`soundfonts/`, `videos/`, `loops/` and `recordings/` (only their `.gitkeep` is tracked,
+everything you put into them is ignored by git).
 
 ```sh
 cp /path/to/*.sf2 soundfonts/
@@ -172,12 +178,15 @@ write a `course.json` per course.
 ### Run
 
 ```sh
-./target/release/klimpa .                   # window
+./target/release/klimpa                     # media folder from Settings
+./target/release/klimpa .                   # this folder as media folder
 ./target/release/klimpa --fullscreen .      # full screen
 ```
 
-The media folder can also be set with `KLIMPA_ROOT`; see [Configuration](#configuration)
-for audio settings. To install Klimpa as an app with a launcher and autostart, see
+A folder given on the command line or with `KLIMPA_ROOT` wins over the one from *Settings*.
+On the very first start (no state file yet) Klimpa remembers the folder it was started with
+if it is given or contains `soundfonts/` and `videos/`, and takes over a `state.json` that
+older versions kept there. See [Configuration](#configuration) for audio settings. To install Klimpa as an app with a launcher and autostart, see
 [Installation](#installation).
 
 ## Media folder
@@ -198,8 +207,7 @@ for audio settings. To install Klimpa as an app with a launcher and autostart, s
 │       │   └── 01 Lesson.jpg         # thumbnail = same name as the video (optional)
 │       └── ...
 ├── loops/                            # saved loops (written by the app)
-├── recordings/                       # saved MIDI and WAV files (written by the app)
-└── state.json                        # written by the app
+└── recordings/                       # saved MIDI and WAV files (written by the app)
 ```
 
 - Without a `course.json` lessons are sorted naturally by path ("Part 2" before
@@ -403,9 +411,9 @@ Restart Klimpa afterwards (close it in *Settings* and tap the icon in the dock).
 
 | Environment variable  | Default             | Meaning                                        |
 |-----------------------|---------------------|------------------------------------------------|
-| `KLIMPA_ROOT`         | current directory   | media root (also first CLI argument)           |
+| `KLIMPA_ROOT`         | from *Settings*     | media root (also first CLI argument)           |
 | `KLIMPA_FULLSCREEN`   | –                   | `1` = start in full screen (`--fullscreen`)    |
-| `KLIMPA_STATE`        | `<root>/state.json` | where progress and settings are saved          |
+| `KLIMPA_STATE`        | see below           | where progress and settings are saved          |
 | `KLIMPA_AUDIO_DEVICE` | `default`           | ALSA (Windows: WASAPI) device for FluidSynth   |
 | `KLIMPA_SAMPLE_RATE`  | `48000`             | sample rate                                    |
 | `KLIMPA_PERIOD_SIZE`  | `128`               | ALSA period size (lower = less latency)        |
@@ -414,6 +422,9 @@ Restart Klimpa afterwards (close it in *Settings* and tap the icon in the dock).
 
 FluidSynth and video sound share the ALSA device. Without PulseAudio/PipeWire use an ALSA
 `dmix` device (or `default` if it already mixes) so both can play at the same time.
+
+Progress and settings (including the chosen media folder) are saved in `state.json` in the
+config folder: `~/.config/klimpa/` on Linux, `%APPDATA%\klimpa\` on Windows.
 
 Note names (C D E F G A B or German C D E F G A H) and the UI language (German/English) can be
 switched in *Settings*.

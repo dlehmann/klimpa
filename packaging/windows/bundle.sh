@@ -40,6 +40,4 @@ if find "$out" -name '*.dll' -o -name '*.exe' | xargs ldd | grep -q 'not found';
     exit 1
 fi
 
-# Media folder layout: Klimpa uses the folder it is started from.
-mkdir -p "$out/soundfonts" "$out/videos" "$out/loops" "$out/recordings"
 cp README.md LICENSE "$out/"

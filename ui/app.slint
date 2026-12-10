@@ -7,10 +7,12 @@ import {
     TileCard, TileGrid, ChipStrip, TouchSlider, PianoKeyboard, ScoreView, SectionLabel, IconToggle,
     TouchField, TextFocus, ToggleSwitch, SegmentedControl, TabButton,
 } from "widgets.slint";
+// Bundled, so code examples line up on every system.
+import "../assets/fonts/DejaVuSansMono.ttf";
 
 export { TextFocus, Tile, LessonRow, PianoKey, StaffNote, ScoreStem, ScoreBar, ScoreChord, JamChord, StatDay, StatLine, AchievementCard, LoopTrack, NoteBar, LoopChip, LoopCard, TrainerLevel, TrainerNote, RecordingRow, ScaleCard, ScaleStep, ScaleBar, RhythmBlock, RhythmMark }
 
-export enum Page { home, soundfonts, instruments, play, courses, course, player, settings, jam, looper, stats, loops, trainer, scales, rhythm, recordings }
+export enum Page { home, soundfonts, instruments, play, courses, course, player, settings, jam, looper, stats, loops, trainer, scales, rhythm, recordings, media-help }
 
 // Everything the screens show and every action they can trigger.
 export global AppState {
@@ -328,6 +330,8 @@ export global AppState {
     in property <string> language;
     in property <string> audio-device;
     in property <string> media-root;
+    // The media folder came from the command line or KLIMPA_ROOT (wins over the settings at start).
+    in property <bool> media-root-fixed;
     in property <string> version;
     in property <int> course-count;
     in property <int> tutorial-count;
@@ -453,6 +457,7 @@ export global AppState {
     callback set-german-notes(bool);
     callback set-language(string);
     callback rescan();
+    callback choose-media-root();
     callback quit();
     callback ask-power-off();
 }
@@ -664,7 +669,7 @@ component Sidebar inherits Rectangle {
         y: parent.height - self.height - 14px;
         icon: Icons.gear;
         label: @tr("Settings");
-        active: root.p == Page.settings;
+        active: root.p == Page.settings || root.p == Page.media-help;
         clicked => { AppState.navigate(Page.settings); }
     }
     Rectangle {
@@ -3947,7 +3952,16 @@ component SettingsPage inherits Rectangle {
             label: @tr("Media folder");
             detail: AppState.media-root;
             divider: false;
-            Btn { text: @tr("Rescan"); clicked => { AppState.rescan(); } }
+            HorizontalLayout {
+                spacing: 10px;
+                Btn { text: @tr("Change"); icon: Icons.folder; has-icon: true; clicked => { AppState.choose-media-root(); } }
+                Btn { text: @tr("Rescan"); clicked => { AppState.rescan(); } }
+            }
+        }
+        SettingRow {
+            label: @tr("What goes into the media folder");
+            detail: @tr("Folders, course.json, pictures");
+            Btn { text: @tr("Show"); icon: Icons.chevron-right; has-icon: true; clicked => { AppState.navigate(Page.media-help); } }
         }
         SettingRow {
             label: @tr("MIDI keyboard");
@@ -3974,6 +3988,135 @@ component SettingsPage inherits Rectangle {
             background: Theme.red;
             foreground: #1c0508;
             clicked => { AppState.ask-power-off(); }
+        }
+    }
+}
+
+// ---------------------------------------------------------------- Media folder guide
+
+component HelpText inherits Text {
+    color: Theme.text;
+    font-size: 15px;
+    wrap: word-wrap;
+}
+
+component CodeBlock inherits Rectangle {
+    in property <string> code;
+    border-radius: 12px;
+    background: Theme.panel;
+    height: code-text.preferred-height + 28px;
+    code-text := Text {
+        x: 16px;
+        y: 14px;
+        width: parent.width - 32px;
+        text: root.code;
+        color: Theme.text;
+        font-family: "DejaVu Sans Mono";
+        font-size: 13px;
+        wrap: no-wrap;
+        overflow: elide;
+    }
+}
+
+component HelpSection inherits VerticalLayout {
+    in property <string> title;
+    spacing: 10px;
+    padding-bottom: 26px;
+    SectionLabel { text: root.title; }
+    @children
+}
+
+// One picture type: what it is, where it goes and its size.
+component PictureRow inherits Rectangle {
+    in property <string> name;
+    in property <string> file;
+    in property <string> size;
+    height: row.preferred-height;
+    Rectangle { y: 0; height: 1px; background: Theme.line; }
+    row := HorizontalLayout {
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 14px;
+        Text { width: 26%; text: root.name; color: Theme.text; font-size: 14px; font-weight: 600; wrap: word-wrap; }
+        Text { horizontal-stretch: 1; text: root.file; color: Theme.dim; font-size: 13px; font-family: "DejaVu Sans Mono"; wrap: word-wrap; }
+        Text { width: 90px; text: root.size; color: Theme.text; font-size: 14px; horizontal-alignment: right; }
+    }
+}
+
+// How the media folder is organized: folders, courses, course.json and pictures.
+component MediaHelpPage inherits Rectangle {
+    property <length> gap: 48px;
+    flick := Flickable {
+        content-height: content.preferred-height;
+        content := VerticalLayout {
+            width: flick.width;
+            padding-left: Theme.page-x;
+            padding-right: Theme.page-x;
+            padding-top: Theme.page-y;
+            padding-bottom: 30px;
+            spacing: 14px;
+            HorizontalLayout {
+                alignment: start;
+                Btn { text: @tr("Settings"); icon: Icons.back; has-icon: true; clicked => { AppState.go-back(); } }
+            }
+            Text { text: @tr("Media folder"); font-size: 26px; font-weight: 700; color: Theme.text; }
+            HelpText {
+                text: @tr("Klimpa reads SoundFonts, courses and pictures from this folder and saves loops and recordings into it. Missing folders are created automatically. After adding files tap Rescan in the settings.");
+            }
+            Text { text: AppState.media-root; color: Theme.dim; font-size: 14px; font-family: "DejaVu Sans Mono"; overflow: elide; }
+            if AppState.media-root-fixed: HelpText {
+                color: Theme.dim;
+                font-size: 14px;
+                text: @tr("This folder was given when Klimpa was started (command line or KLIMPA_ROOT) and is used at every such start; a folder chosen in the settings applies until then.");
+            }
+            HorizontalLayout {
+                padding-top: 16px;
+                spacing: root.gap;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    width: (content.width - 2 * Theme.page-x - root.gap) / 2;
+                    alignment: start;
+                    HelpSection {
+                        title: @tr("FOLDERS");
+                        CodeBlock {
+                            code: @tr("Klimpa/\n├── soundfonts/          SoundFonts (.sf2, .sf3)\n│   ├── Piano.sf2\n│   ├── Piano.jpg        SoundFont picture\n│   └── Piano/           instrument pictures\n│       └── 000-004.jpg\n├── videos/              one folder per course\n│   └── Piano Basics/\n│       ├── course.json  optional\n│       ├── cover.jpg    course picture\n│       └── 01 Chapter/\n│           ├── 01 Welcome.mp4\n│           └── 01 Welcome.jpg\n├── loops/               saved loops\n└── recordings/          MIDI and WAV files");
+                        }
+                    }
+                    HelpSection {
+                        title: @tr("COURSES AND TUTORIALS");
+                        HelpText { text: @tr("Every folder in videos/ is one course. Sub-folders become chapters; lessons are sorted naturally by name (2 before 10) unless course.json sets the order."); }
+                        HelpText { text: @tr("There are two kinds, shown on two tabs of the Learn page: courses (lessons to work through) and tutorials (songs). Set the kind with \"type\" in course.json; without it the folder is a course."); }
+                        HelpText { text: @tr("Lessons can be videos (mp4, mkv, mov, webm, avi, m4v), audio files (mp3, ogg, flac, wav, m4a, opus) or pictures (jpg, png, webp) that are shown full screen, e.g. sheet music."); }
+                    }
+                    HelpSection {
+                        title: @tr("SOUNDFONTS");
+                        HelpText { text: @tr("Put SoundFonts (.sf2 or .sf3) into soundfonts/. Jam session, loop station and metronome need a General MIDI SoundFont with drum kits (bank 128), e.g. SGM."); }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    width: (content.width - 2 * Theme.page-x - root.gap) / 2;
+                    alignment: start;
+                    HelpSection {
+                        title: "COURSE.JSON";
+                        HelpText { text: @tr("Optional file in the course folder for title, description, kind and order of the lessons:"); }
+                        CodeBlock {
+                            code: "{\n  \"title\": \"Piano Basics\",\n  \"description\": \"First steps at the piano.\",\n  \"type\": \"course\",\n  \"lessons\": [\n    \"01 Chapter/01 Welcome.mp4\",\n    { \"file\": \"01 Chapter/02 take3.mp4\", \"title\": \"Posture\" }\n  ]\n}";
+                        }
+                        HelpText { text: @tr("• \"type\": \"course\" or \"tutorial\"\n• \"lessons\": paths relative to the course folder, with /; an entry with \"file\" and \"title\" gives a lesson a nicer name\n• Files that are not listed are added at the end; progress is kept when the order changes\n• The file must be valid JSON in UTF-8"); }
+                    }
+                    HelpSection {
+                        title: @tr("PICTURES");
+                        HelpText { text: @tr("All pictures are optional (JPEG, PNG or WebP); without one Klimpa draws a gradient with an icon. Pictures are cropped to fill their tile, so keep the important part in the middle. Suggested sizes in pixels:"); }
+                        VerticalLayout {
+                            PictureRow { name: @tr("Course picture"); file: @tr("videos/<course>/cover.jpg"); size: "1280 × 720"; }
+                            PictureRow { name: @tr("Lesson picture"); file: @tr("same name as the lesson: 01 Welcome.mp4 → 01 Welcome.jpg"); size: "480 × 270"; }
+                            PictureRow { name: @tr("SoundFont picture"); file: @tr("same name as the SoundFont: Piano.sf2 → Piano.jpg"); size: "480 × 320"; }
+                            PictureRow { name: @tr("Instrument picture"); file: @tr("soundfonts/<SoundFont>/<bank>-<program>.jpg, three digits each, e.g. Piano/000-004.jpg"); size: "480 × 320"; }
+                        }
+                    }
+                }
+            }
         }
     }
 }
@@ -4561,6 +4704,7 @@ export component AppWindow inherits Window {
         p == Page.courses ? @tr("Learn") :
         p == Page.course ? @tr("Learn") + "  ›  " + AppState.course.title :
         p == Page.settings ? @tr("Settings") :
+        p == Page.media-help ? @tr("Settings") + "  ›  " + @tr("Media folder") :
         p == Page.jam ? @tr("Play") + "  ›  " + @tr("Jam Session") :
         p == Page.looper ? @tr("Loop Station") :
         p == Page.stats ? @tr("Statistics") :
@@ -4596,6 +4740,7 @@ export component AppWindow inherits Window {
                 if root.p == Page.courses: CoursesPage { }
                 if root.p == Page.course: CoursePage { }
                 if root.p == Page.settings: SettingsPage { }
+                if root.p == Page.media-help: MediaHelpPage { }
                 if root.p == Page.jam: JamPage { }
                 if root.p == Page.stats: StatsPage { }
                 if root.p == Page.loops: LoopsPage { }
