@@ -2956,23 +2956,28 @@ component Confetti inherits Rectangle {
         { dx: 0.561, dy: -0.328, color: 0, size: 9, round: true },
         { dx: 0.43, dy: -0.101, color: 1, size: 12, round: false }
     ];
+    // Linear time with a real throw: every piece flies up and out, falls under gravity
+    // past the bottom and fades out at the end, so nothing stops in mid-air.
     states [
         burst when root.active : {
             t: 1;
             in {
-                animate t { duration: 1600ms; easing: ease-out; }
+                animate t { duration: 2600ms; easing: linear; }
             }
         }
     ]
     for c in root.pieces: Rectangle {
-        visible: root.active && root.t > 0.01;
-        width: c.size * 1px;
+        // Horizontal drift slows down like air drag.
+        property <float> drift: 1 - (1 - root.t) * (1 - root.t);
+        visible: root.active && root.t > 0.01 && root.t < 0.999;
+        // Flat pieces tumble: their width swings with a speed of their own.
+        width: c.size * 1px * (c.round ? 1 : 0.3 + 0.7 * Math.abs(Math.cos(root.t * (420deg + c.size * 90deg))));
         height: (c.round ? c.size : c.size * 1.6) * 1px;
-        x: root.width * (0.5 + c.dx * root.t) - self.width / 2;
-        y: root.height * (0.45 + c.dy * root.t + 0.6 * root.t * root.t) - self.height / 2;
+        x: root.width * (0.5 + c.dx * 0.9 * self.drift) - self.width / 2;
+        y: root.height * (0.45 + c.dy * 3 * root.t + 2.6 * root.t * root.t) - self.height / 2;
         border-radius: c.round ? c.size * 0.5px : 2px;
         background: root.colors[c.color];
-        opacity: 1 - root.t * root.t * 0.85;
+        opacity: Math.clamp((1 - root.t) / 0.35, 0, 1);
     }
 }
 
