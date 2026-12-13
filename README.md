@@ -85,7 +85,7 @@ Klimpa ships without media: bring your own SoundFonts and video courses (see
 - **Achievements** (in *Statistics*): 15 goals for practising regularly, playing and
   learning, with their progress, and a secret one. Earlier practice counts, too, and unlocked achievements stay
   when statistics or learning progress are reset.
-- **Settings**: note names, UI language, rescanning media, resetting statistics or all learning progress and shutting
+- **Settings**: note names, names on the keys, UI language, rescanning media, resetting statistics or all learning progress and shutting
   the device down.
 - The on-screen keyboard plays several notes at once and you can slide over the keys
   (multi-touch needs the winit backend, i.e. a desktop session).
@@ -428,7 +428,9 @@ Progress and settings (including the chosen media folder) are saved in `state.js
 config folder: `~/.config/klimpa/` on Linux, `%APPDATA%\klimpa\` on Windows.
 
 Note names (C D E F G A B or German C D E F G A H) and the UI language (German/English) can be
-switched in *Settings*.
+switched in *Settings*. *Names on keys* sets when the keyboard on the Play, Jam and Looper
+pages and in the video player shows them: off, pressed (default) or always (black keys
+only when pressed). The trainers show names as part of their hints instead.
 
 ## Translations
 

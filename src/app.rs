@@ -29,7 +29,7 @@ use crate::i18n::{self, tr};
 use crate::library::{self, CourseType, LessonKind, Library};
 use crate::midi::Midi;
 use crate::seq::Sequencer;
-use crate::state::{LessonProgress, SoundRef, Store};
+use crate::state::{KeyNames, LessonProgress, SoundRef, Store};
 use crate::synth::{AudioConfig, Synth};
 use crate::video::Player;
 use crate::score::{Score, Written, staff_of};
@@ -507,6 +507,7 @@ fn connect_callbacks(ui: &AppWindow) {
     rhythm_page::connect(&s);
     metronome::connect(&s);
     on!(s, on_set_german_notes, |g| |app: &mut App| app.set_german_notes(g));
+    on!(s, on_set_key_names, |i| |app: &mut App| app.set_key_names(i));
     on!(s, on_set_language, |l| |app: &mut App| app.set_language(&l));
     on!(s, on_rescan, | | |app: &mut App| app.rescan());
     on!(s, on_choose_media_root, | | |app: &mut App| app.choose_media_root());
@@ -817,12 +818,14 @@ impl App {
         self.refresh_trainer_levels();
         let state = &self.store.state;
         let (german, lang) = (state.german_note_names, state.language.clone());
+        let key_names = state.key_names as i32;
         let m = state.mixer.clone();
         let (scales_total, rhythm_total) = (self.scales_stars_total(), self.rhythm_stars_total());
         self.with_state(|s| {
             s.set_scales_stars_total(scales_total.into());
             s.set_rhythm_stars_total(rhythm_total.into());
             s.set_german_notes(german);
+            s.set_key_names(key_names);
             s.set_language(lang.into());
             s.set_volume(m.volume);
             s.set_reverb(m.reverb);
@@ -1889,6 +1892,18 @@ impl App {
         self.with_state(|s| s.set_german_notes(german));
         self.refresh_keys();
         self.refresh_score_names();
+    }
+
+    /// Note names on the keys: 0 = off, 1 = on pressed keys, 2 = always.
+    fn set_key_names(&mut self, index: i32) {
+        let mode = match index {
+            0 => KeyNames::Off,
+            2 => KeyNames::Always,
+            _ => KeyNames::Pressed,
+        };
+        self.store.state.key_names = mode;
+        self.store.save();
+        self.with_state(|s| s.set_key_names(mode as i32));
     }
 
     fn set_language(&mut self, lang: &str) {

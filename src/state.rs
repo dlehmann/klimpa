@@ -76,6 +76,16 @@ impl Default for MetronomeSettings {
     }
 }
 
+/// When the on-screen keyboard shows note names (the trainers have their own rules).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum KeyNames {
+    Off,
+    #[default]
+    Pressed,
+    Always,
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(default)]
 pub struct State {
@@ -86,6 +96,8 @@ pub struct State {
     pub mixer: Mixer,
     /// Use German note names (H instead of B).
     pub german_note_names: bool,
+    /// Note names on the keys of the on-screen keyboard.
+    pub key_names: KeyNames,
     /// UI language, e.g. "de" or "en".
     pub language: String,
     pub jam: JamSettings,
@@ -167,6 +179,7 @@ impl Default for State {
             last_lesson: None,
             mixer: Mixer::default(),
             german_note_names: true,
+            key_names: KeyNames::default(),
             language: "de".into(),
             jam: JamSettings::default(),
             loop_metronome: true,

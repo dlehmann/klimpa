@@ -568,8 +568,11 @@ export component PianoKeyboard inherits Rectangle {
     // Visible range in white keys from A0 (default: all 88 keys).
     in property <float> first-white: 0;
     in property <float> white-count: 52;
-    // Names of the twelve notes, shown on the pressed keys.
+    // Names of the twelve notes.
     in property <[string]> note-names;
+    // Where they are shown: 0 = nowhere, 1 = on pressed keys, 2 = on all white keys
+    // (C with its octave above) and on pressed black ones, which are too narrow for more.
+    in property <int> name-mode;
     // Label every C with its octave (C3, C4, …).
     in property <bool> show-octaves;
     // Window position, size and visible range of the keyboard.
@@ -628,12 +631,24 @@ export component PianoKeyboard inherits Rectangle {
             font-weight: 800;
             horizontal-alignment: center;
         }
-        if k.on && k.label == "" && root.note-names.length > 0: Text {
-            y: parent.height - (k.black ? 22px : 30px);
+        if k.label == "" && root.note-names.length > 0 && ((k.on && root.name-mode > 0) || (!k.black && root.name-mode == 2)): Text {
+            // Wider than the key: names of black keys may stick out a little.
+            x: (parent.width - self.width) / 2;
+            width: root.kw * 1.4;
+            y: parent.height - self.height - (k.black ? 5px : 8px);
             text: root.note-names[Math.mod(k.note, 12)];
-            color: #16110a;
-            font-size: k.black ? 11px : 16px;
+            color: k.on ? #16110a : k.hint > 0 ? #3a3a44 : #777;
+            font-size: k.black ? clamp(root.kw * 0.5, 8px, 11px) : clamp(root.kw * 0.6, 9px, 16px);
             font-weight: 800;
+            horizontal-alignment: center;
+        }
+        // Octave number, small and pale above the C.
+        if k.label == "" && root.name-mode == 2 && Math.mod(k.note, 12) == 0: Text {
+            y: parent.height - self.height - 7px - clamp(root.kw * 0.6, 9px, 16px) * 1.2;
+            text: Math.floor(k.note / 12) - 1;
+            color: k.on ? #16110a99 : k.hint > 0 ? #3a3a4499 : #a8a8a8;
+            font-size: clamp(root.kw * 0.45, 8px, 12px);
+            font-weight: 600;
             horizontal-alignment: center;
         }
         if root.show-octaves && k.label == "" && Math.mod(k.note, 12) == 0: Text {

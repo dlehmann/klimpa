@@ -327,6 +327,8 @@ export global AppState {
 
     // Settings
     in property <bool> german-notes;
+    // Note names on the keys: 0 = off, 1 = on pressed keys, 2 = always.
+    in property <int> key-names: 1;
     in property <string> language;
     in property <string> audio-device;
     in property <string> media-root;
@@ -455,6 +457,7 @@ export global AppState {
     callback recs-set-sort(int);
     callback recs-set-filter(int);
     callback set-german-notes(bool);
+    callback set-key-names(int);
     callback set-language(string);
     callback rescan();
     callback choose-media-root();
@@ -465,6 +468,8 @@ export global AppState {
 // The on-screen keyboard wired to AppState.
 component Keyboard inherits PianoKeyboard {
     keys: AppState.keys;
+    note-names: AppState.note-names;
+    name-mode: AppState.key-names;
     geometry(x, y, w, h, first, count) => { AppState.keyboard-rect(x, y, w, h, first, count); }
     pointer(k, x, y) => { AppState.keyboard-pointer(k, x, y); }
 }
@@ -1481,7 +1486,6 @@ component PlayPage inherits VerticalLayout {
             y: -4px;
             width: parent.width + 8px;
             height: parent.height + 8px;
-            note-names: AppState.note-names;
         }
         PawPrints { }
     }
@@ -2996,6 +3000,8 @@ component TrainerKeyboard inherits Keyboard {
     first-white: 16;
     white-count: 22;
     show-octaves: true;
+    // Names belong to the hints here, whatever is chosen in the settings.
+    name-mode: 0;
 }
 
 component LevelCard inherits Rectangle {
@@ -3934,6 +3940,15 @@ component SettingsPage inherits Rectangle {
                 items: ["C D E F G A H", "C D E F G A B"];
                 current: AppState.german-notes ? 0 : 1;
                 selected(i) => { AppState.set-german-notes(i == 0); }
+            }
+        }
+        SettingRow {
+            label: @tr("Names on keys");
+            detail: @tr("Not in the trainers");
+            SegmentedControl {
+                items: [@tr("Off"), @tr("Pressed"), @tr("Always")];
+                current: AppState.key-names;
+                selected(i) => { AppState.set-key-names(i); }
             }
         }
         SettingRow {

@@ -689,3 +689,18 @@ msgstr "soundfonts/<SoundFont>/<Bank>-<Programm>.jpg, je dreistellig, z. B. Klav
 
 msgid "This folder was given when Klimpa was started (command line or KLIMPA_ROOT) and is used at every such start; a folder chosen in the settings applies until then."
 msgstr "Dieser Ordner wurde beim Start von Klimpa angegeben (Kommandozeile oder KLIMPA_ROOT) und gilt bei jedem solchen Start; ein in den Optionen gewählter Ordner gilt bis dahin."
+
+msgid "Names on keys"
+msgstr "Namen auf Tasten"
+
+msgid "Not in the trainers"
+msgstr "Nicht in den Trainern"
+
+msgid "Pressed"
+msgstr "Gedrückt"
+
+msgid "Off"
+msgstr "Aus"
+
+msgid "Always"
+msgstr "Immer"
