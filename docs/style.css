@@ -100,17 +100,21 @@ ol { list-style: none; counter-reset: step; margin: 40px 0; padding: 0; display:
 li { counter-increment: step; min-width: 0; }
 li h3::before { content: counter(step) ". "; color: var(--orange); }
 pre { position: relative; margin: 14px 0 0; padding: 18px 20px; overflow-x: auto; border-radius: 12px; background: var(--panel); font: 0.92rem/1.6 ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
+li p .btn { display: inline-block; }
+li p code { font: 0.9em ui-monospace, "SF Mono", Menlo, Consolas, monospace; overflow-wrap: anywhere; }
 pre code { font: inherit; }
 .code { position: relative; }
 .copy { position: absolute; top: 10px; right: 10px; padding: 7px 14px; border: 0; border-radius: 99px; background: #39425a; color: #eef1f8; font: 500 0.9rem/1.2 "Klimpa Text", sans-serif; cursor: pointer; }
 .copy:hover { background: #4a5675; }
-.distro { display: inline-flex; margin: 14px 0 0; padding: 4px; border: 0; border-radius: 99px; background: var(--panel); }
-.distro legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
-.distro input { position: absolute; opacity: 0; }
-.distro span { display: block; padding: 8px 18px; border-radius: 99px; font-weight: 500; font-size: 1rem; cursor: pointer; }
-.distro input:checked + span { background: #4a5675; }
-.distro input:focus-visible + span { outline: 3px solid var(--orange); }
-.install:has([value="ubuntu"]:checked) .for-arch, .install:has([value="arch"]:checked) .for-ubuntu { display: none; }
+.system { display: inline-flex; margin: 28px 0 0; padding: 4px; border: 0; border-radius: 99px; background: var(--panel); }
+.system legend { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.system input { position: absolute; opacity: 0; }
+.system span { display: block; padding: 8px 18px; border-radius: 99px; font-weight: 500; font-size: 1rem; cursor: pointer; }
+.system input:checked + span { background: #4a5675; }
+.system input:focus-visible + span { outline: 3px solid var(--orange); }
+.install:has([value="windows"]:checked) :is(.for-linux, .for-ubuntu, .for-arch),
+.install:has([value="ubuntu"]:checked) :is(.for-windows, .for-arch),
+.install:has([value="arch"]:checked) :is(.for-windows, .for-ubuntu) { display: none; }
 
 footer { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 10px 40px; padding: 26px var(--pad); background: #07080c; color: var(--dim); font-size: 1rem; }
 footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
@@ -137,6 +141,7 @@ footer p:last-child { display: flex; flex-wrap: wrap; gap: 6px 24px; }
   .intro div p { font-size: 1.1rem; }
   .chord { font-size: 4.6rem; justify-self: end; }
   .code .copy { position: static; margin-top: 8px; }
+  .system span { padding: 8px 12px; font-size: 0.95rem; white-space: nowrap; }
 }
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
