@@ -167,8 +167,9 @@ function showChord(notes) {
 // ---------------------------------------------------------------- keys
 
 const keys = document.getElementById("keys");
+// Keys of the computer keyboard, from middle C upwards.
 const LETTERS = ["KeyA", "KeyW", "KeyS", "KeyE", "KeyD", "KeyF", "KeyT", "KeyG", "KeyY", "KeyH", "KeyU", "KeyJ", "KeyK", "KeyO", "KeyL"];
-const LABELS = { 0: "A", 2: "S", 4: "D", 5: "F", 7: "G", 9: "H", 11: "J", 12: "K", 14: "L" };
+const LABELS = { 0: "C", 2: "D", 4: "E", 5: "F", 7: "G", 9: "A", 11: "B" };
 const isBlack = (note) => [1, 3, 6, 8, 10].includes(note % 12);
 const held = new Map(); // note -> number of fingers on it
 const elements = new Map();
@@ -191,7 +192,7 @@ function drawKeys() {
       key.style.cssText = `left:${(white - 0.31) * width}%;width:${0.62 * width}%`;
     } else {
       key.style.cssText = `left:${white++ * width}%;width:calc(${width}% - 1.5px)`;
-      if (LABELS[note - 60]) key.dataset.label = LABELS[note - 60];
+      key.dataset.label = LABELS[note % 12];
     }
     elements.set(note, keys.appendChild(key));
   }
@@ -204,7 +205,6 @@ function press(note) {
   if (untouched) {
     untouched = false;
     elements.forEach((key) => key.classList.remove("on"));
-    document.getElementById("hint").textContent = matchMedia("(hover: none)").matches ? "Try three keys at once." : "Try three keys at once, for example A, D and G on your keyboard.";
   }
   startSound(note);
   elements.get(note)?.classList.add("on");

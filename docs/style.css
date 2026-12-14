@@ -59,19 +59,17 @@ h1 { font-size: clamp(2.2rem, min(4.5vw, 7.6vh), 4rem); }
   .intro .actions { gap: calc(12 * var(--u)); margin-top: calc(32 * var(--u)); }
   .intro .btn { padding: calc(12 * var(--u)) calc(24 * var(--u)); font-size: calc(17.6 * var(--u)); }
 }
-.staff { position: relative; }
+.staff { position: relative; margin-bottom: 28px; }
 .staff svg { display: block; width: 100%; overflow: visible; }
 .staff .col { transition: transform 0.2s ease-out; }
 .staff text { font-family: inherit; font-weight: 800; }
-.keys-hint { padding: 0 var(--pad) 10px; color: var(--dim); font-size: 1rem; }
 .keys { position: relative; height: clamp(130px, 23vh, 220px); border-top: 6px solid var(--felt); background: #000; touch-action: pan-y; user-select: none; -webkit-user-select: none; cursor: pointer; }
 .keys i { position: absolute; top: 0; height: 100%; border-radius: 0 0 5px 5px; background: linear-gradient(#e2e2e0, #fafaf8 70%, #fafaf8 96%, #c9c9c6 97%); }
 .keys i.black { z-index: 1; height: 62%; background: linear-gradient(#111, #2b2b2e 88%, #48484c 89%); }
 .keys i.on { background: linear-gradient(#ffd27a, var(--orange)); }
 .keys i.black.on { background: linear-gradient(#ffcf6a, #c77c00); }
-.keys i::after { content: attr(data-label); position: absolute; inset: auto 0 12px; text-align: center; font: 500 0.95rem/1 "Klimpa Text", sans-serif; color: #6d6d70; }
-.keys i.on::after { color: var(--ink); }
-@media (hover: none) { .keys i::after { content: none; } }
+.keys i::after { content: attr(data-label); position: absolute; inset: auto 0 12px; text-align: center; font: 500 0.95rem/1 "Klimpa Text", sans-serif; color: rgb(0 0 0 / 0.25); }
+.keys i.on::after { color: rgb(0 0 0 / 0.45); }
 
 /* ---------- Features */
 #features section { padding: clamp(48px, 7vw, 104px) var(--pad) 0; }
